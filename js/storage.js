@@ -1,7 +1,7 @@
 /**
  * Storage, Data Model, 2025 Sample Data, and Multi-Leader Smart Merge
  */
-const STORAGE_KEY = 'dclm_mampong_retreat_v1';
+const STORAGE_KEY = 'dclm_mampong_retreat_v2';
 
 const DEFAULT_DISTRICTS = [
   'Adiemmra',
@@ -16,13 +16,75 @@ const DEFAULT_DISTRICTS = [
 ];
 
 const DEFAULT_SESSIONS = [
-  'FAITH CLINIC',
-  'MORNING MESSAGE',
-  'BIBLE TEACHING',
-  'BIBLE STUDY',
-  "BELIEVER'S MINISTRY",
-  'EVENING MESSAGE',
-  'REVIVAL SESSION'
+  'FAITH CLINIC (7:00–8:30am)',
+  'MORNING MESSAGE (8:45–9:45am)',
+  'BIBLE TEACHING (10:00–11:30am)',
+  'BIBLE STUDY (11:45–12:30pm)',
+  'VARIETY (2:30–3:45pm)',
+  "BELIEVERS' LIFE AND MINISTRY (4:00–5:15pm)",
+  'REVIVAL SESSION (5:30–7:00pm)'
+];
+
+const PROGRAMME_2026_DAYS = [
+  {
+    dateLabel: 'Thu, Dec. 24',
+    sessions: [
+      {
+        title: 'REVIVAL SESSION (5:30–7:00pm)',
+        topic: 'Jesus, the perfect Saviour of perishing sinners - Matthew Chapters 1–3'
+      }
+    ]
+  },
+  {
+    dateLabel: 'Fri, Dec. 25',
+    sessions: [
+      { title: 'FAITH CLINIC (7:00–8:30am)', topic: 'Triumph over the devil and all his works - Matthew Chapter 4' },
+      { title: 'MORNING MESSAGE (8:45–9:45am)', topic: 'Jesus, the Saviour of all People' },
+      { title: 'BIBLE TEACHING (10:00–11:30am)', topic: "Christ's message as the perpetual King of saints - Matthew Chapters 5–7" },
+      { title: 'BIBLE STUDY (11:45–12:30pm)', topic: "Christ's supplication for our sanctification" },
+      { title: 'VARIETY (2:30–3:45pm)', topic: 'Variety I: Jesus on the Wheel' },
+      { title: "BELIEVERS' LIFE AND MINISTRY (4:00–5:15pm)", topic: "Naaman's Maid: Ministry in Everyday Places" },
+      { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: 'The dynamic and delegated healing power of Christ and His Apostles - Matthew Chapters 8–10' }
+    ]
+  },
+  {
+    dateLabel: 'Sat, Dec. 26',
+    sessions: [
+      { title: 'FAITH CLINIC (7:00–8:30am)', topic: 'Divine assurance and supernatural succour for the doubtful - Matthew Chapter 11' },
+      { title: 'MORNING MESSAGE (8:45–9:45am)', topic: 'Jesus, the Sanctifier of Believers' },
+      { title: 'BIBLE TEACHING (10:00–11:30am)', topic: 'Deep, unsearchable teaching of the Kingdom of God - Matthew Chapters 12–14' },
+      { title: 'BIBLE STUDY (11:45–12:30pm)', topic: 'The infidelity of friendship with the world' },
+      { title: 'VARIETY (2:30–3:45pm)', topic: 'Variety II: Open Mic Concert' },
+      { title: "BELIEVERS' LIFE AND MINISTRY (4:00–5:15pm)", topic: 'Faith, Faithfulness and Fellowship in the Christlike Walk' },
+      { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: 'The transforming power of our transfigured Prince - Matthew Chapters 15–18' }
+    ]
+  },
+  {
+    dateLabel: 'Sun, Dec. 27',
+    sessions: [
+      { title: 'FAITH CLINIC (7:00–8:30am)', topic: 'Redeeming love and the permanence of marriage - Matthew Chapter 19' },
+      { title: 'MORNING MESSAGE (8:45–9:45am)', topic: 'Jesus, the Baptiser in the Holy Spirit and Fire' },
+      { title: 'BIBLE TEACHING (10:00–11:30am)', topic: 'The manifold ministry of our Messiah-King - Matthew Chapters 20–23' },
+      { title: 'BIBLE STUDY (11:45–12:30pm)', topic: "The believer's life of godliness without worldliness" },
+      { title: 'PRAYER SESSION (3:30–4:00pm)', topic: '"Oh that thou wouldest bless me indeed..."' },
+      { title: "DAVID'S HARP (4:00–5:15pm)", topic: 'Faithfully Serving others with our God-given Gifts' },
+      { title: 'FIVE LOAVES, TWO FISH (5:15–6:15pm)', topic: 'Small Acts, Great Impacts' },
+      { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: "Prophetic signs and preparations for Christ's Second Coming - Matthew Chapters 24–25" }
+    ]
+  },
+  {
+    dateLabel: 'Mon, Dec. 28',
+    sessions: [
+      {
+        title: 'CLOSING / MORNING SESSIONS',
+        topic: 'The crucifixion and resurrection, coronation and reign of Christ the King - Matthew Chapters 26–28'
+      },
+      {
+        title: 'DEPARTURE / SERVICE CHARGE',
+        topic: 'Serving the Lord with our best'
+      }
+    ]
+  }
 ];
 
 function createEmptyDay(dayNum, dateLabel, districts, sessions) {
@@ -31,13 +93,18 @@ function createEmptyDay(dayNum, dateLabel, districts, sessions) {
     manualCounts[d] = { boys: 0, girls: 0, nm: 0 };
   });
 
-  const attendance = sessions.map((title, idx) => ({
-    id: `d${dayNum}_s${idx + 1}`,
-    title,
-    boys: '',
-    girls: '',
-    preacher: ''
-  }));
+  const attendance = sessions.map((item, idx) => {
+    const title = typeof item === 'string' ? item : item.title;
+    const topic = typeof item === 'string' ? '' : item.topic || '';
+    return {
+      id: `d${dayNum}_s${idx + 1}`,
+      title,
+      topic,
+      boys: '',
+      girls: '',
+      preacher: ''
+    };
+  });
 
   return {
     dayNumber: dayNum,
@@ -54,25 +121,24 @@ function createEmptyDay(dayNum, dateLabel, districts, sessions) {
 function createDefaultState() {
   const districts = [...DEFAULT_DISTRICTS];
   const sessions = [...DEFAULT_SESSIONS];
-  const dayDates = ['24th Dec', '25th Dec', '26th Dec', '27th Dec', '28th Dec'];
 
   return {
-    version: 1,
+    version: 2,
     meta: {
       ministry: 'DEEPER CHRISTIAN LIFE MINISTRY',
-      division: 'MAMPONG DIVISION DECEMBER RETREAT (YOUTH)',
-      programName: 'THE GREAT REDEMPTION POWER',
+      division: 'MAMPONG DIVISION — 2026 DECEMBER RETREAT (YOUTHS)',
+      programName: 'FRESH FOCUS ON JESUS OUR REDEEMER',
       venue: 'ADIEMMRA',
       dates: '24th to 28th December, 2026',
       officer: 'Kelvyn Honora',
       role: 'Attendance & Registration Officer',
       intro:
-        'This report presents a summary of activities and events that took place during the five-day program. The report focuses on daily attendance, registration, major activities, achievements, and challenges encountered throughout the program.'
+        'This report presents a summary of activities and events that took place during the five-day 2026 December Retreat (Youths). The report focuses on daily attendance, registration, major activities, achievements, and challenges encountered throughout the program.'
     },
     flyerDataUrl: '',
     districts,
     defaultSessions: sessions,
-    days: dayDates.map((dateLabel, i) => createEmptyDay(i + 1, dateLabel, districts, sessions)),
+    days: PROGRAMME_2026_DAYS.map((d, i) => createEmptyDay(i + 1, d.dateLabel, districts, d.sessions)),
     overall: {
       achievements:
         'Proper registration of members and visitors\nAccurate attendance records for all five days\nOrderly participation throughout the program\nProgram ended successfully with positive spiritual impact',

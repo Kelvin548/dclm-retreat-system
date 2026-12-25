@@ -141,6 +141,7 @@
   /* ---------------- Navigation ---------------- */
   const TAB_TITLES = {
     overview: 'Front Page & Overview',
+    programme: '2026 December Retreat Programme Outline',
     registration: 'Daily Participant Registration',
     attendance: 'Daily Session Attendance',
     observations: 'Daily Notes, Preachers & General Observations',
@@ -415,7 +416,10 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${idx + 1}</td>
-        <td><input type="text" class="input-sm att-title-input" data-idx="${idx}" value="${escapeHtml(sess.title)}" /></td>
+        <td>
+          <input type="text" class="input-sm att-title-input" data-idx="${idx}" value="${escapeHtml(sess.title)}" />
+          ${sess.topic ? `<div style="font-size:0.76rem;color:var(--muted);margin-top:3px;">${escapeHtml(sess.topic)}</div>` : ''}
+        </td>
         <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="boys" value="${sess.boys}" placeholder="—" /></td>
         <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="girls" value="${sess.girls}" placeholder="—" /></td>
         <td><strong>${total === '' ? '—' : total}</strong></td>

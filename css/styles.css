@@ -647,6 +647,28 @@ textarea:focus {
   padding: 6px 8px;
 }
 
+.programme-table th,
+.programme-table td {
+  border: 1px solid var(--border);
+  vertical-align: top;
+  font-size: 0.82rem;
+  min-width: 120px;
+}
+
+.programme-table th {
+  text-align: center;
+  background: #eff6ff;
+  color: var(--primary-dark);
+}
+
+.prog-banner-cell {
+  text-align: center !important;
+  vertical-align: middle !important;
+  background: #fefce8;
+  color: #854d0e;
+  font-size: 0.95rem !important;
+}
+
 .table-num-input {
   width: 66px !important;
   padding: 4px 6px !important;
