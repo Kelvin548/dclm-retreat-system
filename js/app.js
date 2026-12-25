@@ -102,7 +102,16 @@
         saveState(state);
         if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Pulled from Cloud';
         if (!silent) showToast(`Synced! Merged ${addedParticipants} new participant(s)`);
-        refreshCurrentView();
+        // Never wipe/re-render inputs while the user is actively typing in a field
+        const activeEl = document.activeElement;
+        const isTyping =
+          activeEl &&
+          activeEl.closest &&
+          activeEl.closest('.content-wrap') &&
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+        if (!silent || !isTyping) {
+          refreshCurrentView();
+        }
       } else if (!silent) {
         showToast('Cloud database is empty — pushing your data now');
         await pushToCloud(true);
@@ -784,24 +793,33 @@
     `;
 
     $$('.att-num-input').forEach((inp) => {
-      inp.addEventListener('change', (e) => {
+      const saveNum = (e, shouldRerender) => {
         const idx = Number(e.target.dataset.idx);
         const field = e.target.dataset.field;
         const val = e.target.value.trim();
         day.attendance[idx][field] = val === '' ? '' : Math.max(0, parseInt(val, 10));
         persist();
-        renderAttendance();
-      });
+        if (shouldRerender) renderAttendance();
+      };
+      inp.addEventListener('input', (e) => saveNum(e, false));
+      inp.addEventListener('change', (e) => saveNum(e, true));
     });
 
     $$('.att-title-input').forEach((inp) => {
-      inp.addEventListener('change', (e) => {
+      const saveTitle = (e) => {
         day.attendance[Number(e.target.dataset.idx)].title = e.target.value.trim() || 'ACTIVITY';
         persist();
-      });
+      };
+      inp.addEventListener('input', saveTitle);
+      inp.addEventListener('change', saveTitle);
     });
 
     $$('.att-preacher-input').forEach((inp) => {
+      const savePreacher = (e) => {
+        day.attendance[Number(e.target.dataset.idx)].preacher = e.target.value;
+        persist();
+      };
+      inp.addEventListener('input', savePreacher);
       inp.addEventListener('change', (e) => {
         day.attendance[Number(e.target.dataset.idx)].preacher = e.target.value.trim();
         persist();
@@ -1902,7 +1920,13 @@
   if (state.firebaseUrl) {
     pullFromCloud(true);
     setInterval(() => {
-      if (!document.hidden) pullFromCloud(true);
-    }, 15000);
+      const activeEl = document.activeElement;
+      const isTyping =
+        activeEl &&
+        activeEl.closest &&
+        activeEl.closest('.content-wrap') &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+      if (!document.hidden && !isTyping) pullFromCloud(true);
+    }, 30000);
   }
 })();
