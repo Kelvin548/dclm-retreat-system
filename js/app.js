@@ -54,13 +54,25 @@
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) return;
     try {
+      // Pull & merge latest cloud data first so simultaneous leaders never overwrite each other
+      const getRes = await fetch(`${url}/retreatData.json`);
+      if (getRes.ok) {
+        const remote = await getRes.json();
+        if (remote && remote.sectionsData) {
+          const { merged } = mergeAppData(state, remote);
+          merged.firebaseUrl = state.firebaseUrl;
+          state = merged;
+          saveState(state);
+        }
+      }
+
       const res = await fetch(`${url}/retreatData.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(state)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      $('#saveIndicator').textContent = 'Synced to Cloud';
+      $('#saveIndicator').textContent = 'Synced Live';
       if (!silent) showToast('Synced to shared cloud database');
     } catch (err) {
       console.error('Cloud push failed:', err);
@@ -1470,5 +1482,8 @@
   renderOverview();
   if (state.firebaseUrl) {
     pullFromCloud(true);
+    setInterval(() => {
+      if (!document.hidden) pullFromCloud(true);
+    }, 15000);
   }
 })();

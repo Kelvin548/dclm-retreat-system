@@ -3,6 +3,7 @@
  * Excel Headcount Structure, 2026 Program Outline, and Smart Merge
  */
 const STORAGE_KEY = 'dclm_mampong_retreat_v4';
+const DEFAULT_FIREBASE_URL = 'https://dclm-retreat-2026-default-rtdb.firebaseio.com';
 
 const SECTIONS = [
   { id: 'youth', label: 'Youth Section', short: 'Youth' },
@@ -327,8 +328,8 @@ function createDefaultState() {
   });
 
   return {
-    version: 3,
-    firebaseUrl: '',
+    version: 4,
+    firebaseUrl: DEFAULT_FIREBASE_URL,
     meta: {
       ministry: 'DEEPER CHRISTIAN LIFE MINISTRY',
       division: 'MAMPONG DIVISION — 2026 DECEMBER RETREAT',
@@ -365,6 +366,9 @@ function loadState() {
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.sectionsData || !parsed.sectionsData.youth) {
       return createDefaultState();
+    }
+    if (!parsed.firebaseUrl) {
+      parsed.firebaseUrl = DEFAULT_FIREBASE_URL;
     }
     return parsed;
   } catch (err) {
