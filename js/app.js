@@ -1602,27 +1602,37 @@
   }
 
   function exportAllParticipantsCsv() {
-    const rows = [['Section', 'Day', 'Date', 'Full Name', 'Gender', 'District', 'Category', 'Altar Call', 'Water Baptism', 'Phone', 'Notes']];
+    const rows = [['S/N', 'Section', 'Day', 'Date', 'Full Name', 'Gender', 'District', 'Location', 'Category', 'Phone']];
+    let sn = 1;
     SECTIONS.forEach((sec) => {
       (state.sectionsData[sec.id] || []).forEach((d) => {
         (d.participants || []).forEach((p) => {
+          const phoneVal = p.phone ? `="${String(p.phone).trim()}"` : '';
           rows.push([
+            sn++,
             sec.label,
             `Day ${d.dayNumber}`,
             d.dateLabel,
             p.name,
             p.gender === 'female' ? 'Female' : 'Male',
             p.district,
-            p.role,
-            p.altarCall ? 'Yes' : 'No',
-            p.waterBaptism ? 'Yes' : 'No',
-            p.phone || '',
-            p.notes || ''
+            p.subLocation || '',
+            p.role === 'worker' ? 'Worker/Leader' : p.role === 'visitor' ? 'Visitor/New Comer' : 'Member',
+            phoneVal
           ]);
         });
       });
     });
-    const csv = rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows
+      .map((r) =>
+        r
+          .map((cell) => {
+            const str = String(cell);
+            return str.startsWith('="') ? str : `"${str.replace(/"/g, '""')}"`;
+          })
+          .join(',')
+      )
+      .join('\n');
     downloadFile('retreat-all-participants.csv', csv, 'text/csv;charset=utf-8;');
     showToast('All participants exported as CSV');
   }
