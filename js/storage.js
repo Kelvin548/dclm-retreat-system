@@ -2,7 +2,7 @@
  * Storage, 4-Section Data Model (Youth, Campus, Children, Adult),
  * Excel Headcount Structure, 2026 Program Outline, and Smart Merge
  */
-const STORAGE_KEY = 'dclm_mampong_retreat_v3';
+const STORAGE_KEY = 'dclm_mampong_retreat_v4';
 
 const SECTIONS = [
   { id: 'youth', label: 'Youth Section', short: 'Youth' },
@@ -136,8 +136,185 @@ function createEmptyDay(dayNum, dayDef, districts) {
   };
 }
 
-function createSectionDays(districts) {
-  return PROGRAMME_2026_DAYS.map((dayDef, i) => createEmptyDay(i + 1, dayDef, districts));
+const PROGRAMME_2026_BY_SECTION = {
+  youth: PROGRAMME_2026_DAYS,
+  adult: [
+    {
+      dayName: 'THURSDAY, 24TH DECEMBER',
+      dateLabel: 'Thu, Dec. 24',
+      sessions: [
+        { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: 'Jesus, the perfect Saviour of perishing sinners - Matthew Chapters 1–3' }
+      ]
+    },
+    {
+      dayName: 'FRIDAY, 25TH DECEMBER',
+      dateLabel: 'Fri, Dec. 25',
+      sessions: [
+        { title: 'FAITH CLINIC (7:00–8:30am)', topic: 'Triumph over the devil and all his works - Matthew Chapter 4' },
+        { title: 'MORNING MESSAGE (8:45–9:45am)', topic: 'The transformed life through faith in Jesus our Saviour' },
+        { title: 'BIBLE TEACHING (10:00–11:30am)', topic: "Christ's message as the perpetual King of saints - Matthew Chapters 5–7" },
+        { title: 'BIBLE STUDY (11:45–12:30pm)', topic: "Christ's supplication for our sanctification" },
+        { title: "BELIEVERS' MINISTRY (2:30–3:45pm)", topic: 'The tragedy of meeting Jesus empty-handed, without a saved soul' },
+        { title: 'EVENING MESSAGE (4:00–5:15pm)', topic: 'Faith, faithfulness and fellowship in and through Jesus' },
+        { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: 'The dynamic and delegated healing power of Christ and His Apostles - Matthew Chapters 8–10' }
+      ]
+    },
+    {
+      dayName: 'SATURDAY, 26TH DECEMBER',
+      dateLabel: 'Sat, Dec. 26',
+      sessions: [
+        { title: 'FAITH CLINIC (7:00–8:30am)', topic: 'Divine assurance and supernatural succour for the doubtful - Matthew Chapter 11' },
+        { title: 'MORNING MESSAGE (8:45–9:45am)', topic: 'The unwavering consecration of trustworthy disciples' },
+        { title: 'BIBLE TEACHING (10:00–11:30am)', topic: 'Deep, unsearchable teaching of the Kingdom of God - Matthew Chapters 12–14' },
+        { title: 'BIBLE STUDY (11:45–12:30pm)', topic: 'The infidelity of friendship with the world' },
+        { title: "BELIEVERS' MINISTRY (2:30–3:45pm)", topic: 'The strategic God-pleasing consecration: doubling each church, this coming year' },
+        { title: 'EVENING MESSAGE (4:00–5:15pm)', topic: 'Personal, family and congregational sanctification' },
+        { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: 'The transforming power of our transfigured Prince - Matthew Chapters 15–18' }
+      ]
+    },
+    {
+      dayName: 'SUNDAY, 27TH DECEMBER',
+      dateLabel: 'Sun, Dec. 27',
+      sessions: [
+        { title: 'FAITH CLINIC (7:00–8:30am)', topic: 'Redeeming love and the permanence of marriage - Matthew Chapter 19' },
+        { title: 'MORNING MESSAGE (8:45–9:45am)', topic: 'The transparent love of Jesus in our heart and in our homes' },
+        { title: 'BIBLE TEACHING (10:00–11:30am)', topic: 'The manifold ministry of our Messiah-King - Matthew Chapters 20–23' },
+        { title: 'BIBLE STUDY (11:45–12:30pm)', topic: "The believer's life of godliness without worldliness" },
+        { title: "BELIEVERS' MINISTRY (2:30–3:45pm)", topic: 'Presenting "A Holy Nation" of holy ministers and members to Jesus' },
+        { title: 'EVENING MESSAGE (4:00–5:15pm)', topic: 'Seeking and sustaining Holy Ghost power in the Church' },
+        { title: 'REVIVAL SESSION (5:30–7:00pm)', topic: "Prophetic signs and preparations for Christ's Second Coming - Matthew Chapters 24–25" }
+      ]
+    },
+    {
+      dayName: 'MONDAY, 28TH DECEMBER',
+      dateLabel: 'Mon, Dec. 28',
+      sessions: [
+        { title: 'CLOSING / MORNING SESSIONS', topic: 'The crucifixion and resurrection, coronation and reign of Christ the King - Matthew Chapters 26–28' },
+        { title: 'DEPARTURE / SERVICE CHARGE', topic: 'Serving the Lord with our best' }
+      ]
+    }
+  ],
+  campus: [
+    {
+      dayName: 'THURSDAY, 24TH DECEMBER',
+      dateLabel: 'Thu, Dec. 24',
+      sessions: [
+        { title: 'REVIVAL SESSION (6:30–8:00pm)', topic: 'Jesus, the perfect Saviour of perishing sinners - Matthew Chapters 1–3' }
+      ]
+    },
+    {
+      dayName: 'FRIDAY, 25TH DECEMBER',
+      dateLabel: 'Fri, Dec. 25',
+      sessions: [
+        { title: 'FAITH CLINIC (8:00–9:30am)', topic: 'Triumph over the devil and all his works - Matthew Chapter 4' },
+        { title: 'MORNING MESSAGE (9:45–10:45am)', topic: 'The transformed life through faith in Jesus our Saviour' },
+        { title: 'BIBLE TEACHING (11:00am–12:30pm)', topic: "Christ's message as the perpetual King of saints - Matthew Chapters 5–7" },
+        { title: 'BIBLE STUDY (12:45–1:30pm)', topic: "Christ's supplication for our sanctification" },
+        { title: 'APOLOGIA (3:30–4:20pm)', topic: 'Is genuine conversion still real?' },
+        { title: 'REALITY (4:30–5:20pm)', topic: 'Evangelising in the fulness of the Spirit' },
+        { title: 'VARIETY (5:30–6:20pm)', topic: 'Supplicating in the Spirit using the word' },
+        { title: 'REVIVAL SESSION (6:30–8:00pm)', topic: 'The dynamic and delegated healing power of Christ and His Apostles - Matthew Chapters 8–10' }
+      ]
+    },
+    {
+      dayName: 'SATURDAY, 26TH DECEMBER',
+      dateLabel: 'Sat, Dec. 26',
+      sessions: [
+        { title: 'FAITH CLINIC (8:00–9:30am)', topic: 'Divine assurance and supernatural succour for the doubtful - Matthew Chapter 11' },
+        { title: 'MORNING MESSAGE (9:45–10:45am)', topic: 'The unwavering consecration of trustworthy disciples' },
+        { title: 'BIBLE TEACHING (11:00am–12:30pm)', topic: 'Deep, unsearchable teaching of the Kingdom of God - Matthew Chapters 12–14' },
+        { title: 'BIBLE STUDY (12:45–1:30pm)', topic: 'The infidelity of friendship with the world' },
+        { title: 'APOLOGIA (3:30–4:20pm)', topic: 'Does the Great Commission still bring redemption?' },
+        { title: 'REALITY (4:30–5:20pm)', topic: 'Practical evangelism for fellowship growth' },
+        { title: 'VARIETY (5:30–6:20pm)', topic: 'Surveying the scriptures for strength and warfare' },
+        { title: 'REVIVAL SESSION (6:30–8:00pm)', topic: 'The transforming power of our transfigured Prince - Matthew Chapters 15–18' }
+      ]
+    },
+    {
+      dayName: 'SUNDAY, 27TH DECEMBER',
+      dateLabel: 'Sun, Dec. 27',
+      sessions: [
+        { title: 'FAITH CLINIC (8:00–9:30am)', topic: 'Redeeming love and the permanence of marriage - Matthew Chapter 19' },
+        { title: 'MORNING MESSAGE (9:45–10:45am)', topic: 'The transparent love of Jesus in our heart and in our homes' },
+        { title: 'BIBLE TEACHING (11:00am–12:30pm)', topic: 'The manifold ministry of our Messiah-King - Matthew Chapters 20–23' },
+        { title: 'BIBLE STUDY (12:45–1:30pm)', topic: "The believer's life of godliness without worldliness" },
+        { title: 'APOLOGIA (3:30–4:20pm)', topic: 'Is the glorious circumcision still relevant?' },
+        { title: 'REALITY (4:30–5:20pm)', topic: 'Fruitfulness through total consecration' },
+        { title: 'VARIETY (5:30–6:20pm)', topic: 'Singing: the scriptural way' },
+        { title: 'REVIVAL SESSION (6:30–8:00pm)', topic: "Prophetic signs and preparations for Christ's Second Coming - Matthew Chapters 24–25" }
+      ]
+    },
+    {
+      dayName: 'MONDAY, 28TH DECEMBER',
+      dateLabel: 'Mon, Dec. 28',
+      sessions: [
+        { title: 'CLOSING / MORNING SESSIONS', topic: 'The crucifixion and resurrection, coronation and reign of Christ the King - Matthew Chapters 26–28' },
+        { title: 'DEPARTURE / SERVICE CHARGE', topic: 'Serving the Lord with our best' }
+      ]
+    }
+  ],
+  children: [
+    {
+      dayName: 'THURSDAY, 24TH DECEMBER',
+      dateLabel: 'Thu, Dec. 24',
+      sessions: [
+        { title: 'EVENING MESSAGE', topic: 'Welcome Message' },
+        { title: 'REVIVAL SESSION', topic: 'Jesus, the perfect Saviour of perishing sinners' }
+      ]
+    },
+    {
+      dayName: 'FRIDAY, 25TH DECEMBER',
+      dateLabel: 'Fri, Dec. 25',
+      sessions: [
+        { title: 'FAITH CLINIC', topic: 'Triumph over the devil and all his works' },
+        { title: 'MORNING MESSAGE', topic: 'New life through faith in Christ' },
+        { title: 'BIBLE TEACHING', topic: "Christ's message as the perpetual King of saints" },
+        { title: 'BIBLE STUDY', topic: 'Bible Study 1' },
+        { title: 'ACTIVITY', topic: 'Bible Games 1, Book Reading, Bible Spelling Bee, Special Prayers' },
+        { title: 'EVENING MESSAGE', topic: 'Faith, Faithfulness and Fellowship among Friends of Jesus' },
+        { title: 'REVIVAL SESSION', topic: 'The dynamic and delegated healing power of Christ and His Apostles' }
+      ]
+    },
+    {
+      dayName: 'SATURDAY, 26TH DECEMBER',
+      dateLabel: 'Sat, Dec. 26',
+      sessions: [
+        { title: 'FAITH CLINIC', topic: 'Divine assurance and supernatural succour for the doubtful' },
+        { title: 'MORNING MESSAGE', topic: 'Unchanging consecration of true disciples' },
+        { title: 'BIBLE TEACHING', topic: 'Deep, unsearchable teaching of the Kingdom of God' },
+        { title: 'BIBLE STUDY', topic: 'Bible Study 2' },
+        { title: 'ACTIVITY', topic: 'Bible Games 2, Creative Activity, Bible Games 3, Special Prayers' },
+        { title: 'EVENING MESSAGE', topic: "Sanctification of God's Children" },
+        { title: 'REVIVAL SESSION', topic: 'The transforming power of our transfigured Prince' }
+      ]
+    },
+    {
+      dayName: 'SUNDAY, 27TH DECEMBER',
+      dateLabel: 'Sun, Dec. 27',
+      sessions: [
+        { title: 'FAITH CLINIC', topic: 'Redeeming love and the permanence of marriage' },
+        { title: 'MORNING MESSAGE', topic: 'Christlike love of Jesus in our hearts and our homes' },
+        { title: 'BIBLE TEACHING', topic: 'The manifold ministry of our Messiah-King' },
+        { title: 'BIBLE STUDY', topic: 'Bible Study 3' },
+        { title: 'ACTIVITY', topic: "Bible Recitation, Teachers' Night, Musical Concert, Special Prayers" },
+        { title: 'EVENING MESSAGE', topic: 'Seeking and Sustaining the Holy Ghost Power in the Church' },
+        { title: 'REVIVAL SESSION', topic: "Prophetic signs and preparation for Christ's Second Coming" }
+      ]
+    },
+    {
+      dayName: 'MONDAY, 28TH DECEMBER',
+      dateLabel: 'Mon, Dec. 28',
+      sessions: [
+        { title: 'CLOSING / MORNING SESSIONS', topic: 'The crucifixion and resurrection, coronation and reign of Christ the King' },
+        { title: 'DEPARTURE / SERVICE CHARGE', topic: 'Serving the Lord with our best' }
+      ]
+    }
+  ]
+};
+
+function createSectionDays(secId, districts) {
+  const daysDef = PROGRAMME_2026_BY_SECTION[secId] || PROGRAMME_2026_DAYS;
+  return daysDef.map((dayDef, i) => createEmptyDay(i + 1, dayDef, districts));
 }
 
 function createDefaultState() {
@@ -146,7 +323,7 @@ function createDefaultState() {
 
   const sectionsData = {};
   SECTIONS.forEach((sec) => {
-    sectionsData[sec.id] = createSectionDays(districts);
+    sectionsData[sec.id] = createSectionDays(sec.id, districts);
   });
 
   return {

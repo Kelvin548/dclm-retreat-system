@@ -255,6 +255,7 @@
   function refreshCurrentView() {
     const tab = getActiveTab();
     if (tab === 'overview') renderOverview();
+    if (tab === 'programme') renderProgrammeOutline();
     if (tab === 'registration') renderRegistration();
     if (tab === 'altar') renderAltarTab();
     if (tab === 'attendance') renderAttendance();
@@ -298,6 +299,52 @@
       btn.addEventListener('click', () => onSelect(idx));
       wrap.appendChild(btn);
     });
+  }
+
+  /* ---------------- Render: 2026 Program Outline (All 4 Sections) ---------------- */
+  function renderProgrammeOutline() {
+    renderSectionPills('#progSectionPills', activeSection, (secId) => {
+      activeSection = secId;
+      renderProgrammeOutline();
+    });
+
+    const titles = {
+      youth: '2026 DECEMBER RETREAT PROGRAMME (YOUTHS)',
+      adult: '2026 DECEMBER RETREAT PROGRAMME (ADULT)',
+      campus: '2026 DECEMBER RETREAT DLCF PROGRAMME (CAMPUS)',
+      children: '2026 NATIONAL DECEMBER RETREAT PROGRAMME (CHILDREN)'
+    };
+    $('#progOutlineHeading').textContent = titles[activeSection] || titles.youth;
+
+    const days = PROGRAMME_2026_BY_SECTION[activeSection] || PROGRAMME_2026_DAYS;
+    const thead = $('#programmeOutlineTable thead');
+    const tbody = $('#programmeOutlineTable tbody');
+
+    thead.innerHTML = `
+      <tr>
+        <th style="min-width:140px;">Day &amp; Date</th>
+        <th>Scheduled Periods, Allocated Times &amp; Topics</th>
+      </tr>
+    `;
+
+    tbody.innerHTML = days
+      .map((d) => {
+        const itemsHtml = d.sessions
+          .map(
+            (s) => `
+          <div style="padding:6px 0;border-bottom:1px dashed var(--border);">
+            <strong style="color:var(--primary-dark);">${escapeHtml(s.title)}:</strong>
+            <span>${escapeHtml(s.topic)}</span>
+          </div>`
+          )
+          .join('');
+        return `
+        <tr>
+          <td><strong>${escapeHtml(d.dayName)}</strong><br><small style="color:var(--muted)">${escapeHtml(d.dateLabel)}</small></td>
+          <td style="text-align:left;">${itemsHtml}</td>
+        </tr>`;
+      })
+      .join('');
   }
 
   /* ---------------- Render: Overview ---------------- */
