@@ -347,24 +347,34 @@
         <!-- Tab: Altar Call & Water Baptism -->
         <section class="tab-panel" id="tab-altar">
           <div class="section-bar card">
-            <span class="day-bar-label">1. Choose Section:</span>
+            <span class="day-bar-label">Choose Section:</span>
             <div class="section-pills" id="altarSectionPills"></div>
           </div>
 
-          <div class="day-bar card">
-            <div class="day-bar-left">
-              <span class="day-bar-label">2. Select Program Day:</span>
-              <div class="day-pills" id="altarDayPills"></div>
-            </div>
-          </div>
-
           <div class="two-col-grid">
+            <!-- Altar Call Form -->
             <div class="card">
               <div class="card-header-row">
-                <h3>Record Altar Call / Water Baptism (<span class="current-altar-sec-text">Youth</span> • <span class="current-altar-day-text">Day 1</span>)</h3>
-                <span class="badge badge-amber">Separate from Attendance</span>
+                <h3>Altar Call (New Converts) — <span class="current-altar-sec-text">Youth</span></h3>
+                <span class="badge badge-amber" id="altarTotalBadge">Total: 0</span>
               </div>
               <form id="altarForm" class="form-stack">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="altarDaySelect">Program Day / Date *</label>
+                    <select id="altarDaySelect" required>
+                      <option value="0">Day 1 — Thu, Dec. 24</option>
+                      <option value="1">Day 2 — Fri, Dec. 25</option>
+                      <option value="2">Day 3 — Sat, Dec. 26</option>
+                      <option value="3">Day 4 — Sun, Dec. 27</option>
+                      <option value="4">Day 5 — Mon, Dec. 28</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="altarDateInput">Altar Call Date *</label>
+                    <input type="date" id="altarDateInput" required />
+                  </div>
+                </div>
                 <div class="form-row">
                   <div class="form-group">
                     <label for="altarName">Full Name *</label>
@@ -384,64 +394,137 @@
                     <select id="altarDistrict" required></select>
                   </div>
                   <div class="form-group">
-                    <label for="altarType">Record Type *</label>
-                    <select id="altarType" required>
-                      <option value="altar">Altar Call (New Convert)</option>
-                      <option value="baptism">Water Baptism</option>
-                      <option value="both">Both (Altar Call &amp; Water Baptism)</option>
+                    <label for="altarPhone">Phone (Optional)</label>
+                    <input type="tel" id="altarPhone" placeholder="e.g. 024..." />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-block">+ Save Altar Call Record</button>
+              </form>
+
+              <div class="table-responsive" style="margin-top:16px;">
+                <table class="data-table compact" id="altarDaySummaryTable">
+                  <thead>
+                    <tr>
+                      <th>Day / Date</th>
+                      <th>Male (Manual)</th>
+                      <th>Female (Manual)</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                  <tfoot></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- Water Baptism Form -->
+            <div class="card">
+              <div class="card-header-row">
+                <h3>Water Baptism — <span class="current-altar-sec-text">Youth</span></h3>
+                <span class="badge badge-blue" id="baptismTotalBadge">Total: 0</span>
+              </div>
+              <form id="baptismForm" class="form-stack">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="baptismDaySelect">Program Day *</label>
+                    <select id="baptismDaySelect" required>
+                      <option value="0">Day 1 — Thu, Dec. 24</option>
+                      <option value="1">Day 2 — Fri, Dec. 25</option>
+                      <option value="2">Day 3 — Sat, Dec. 26</option>
+                      <option value="3">Day 4 — Sun, Dec. 27</option>
+                      <option value="4">Day 5 — Mon, Dec. 28</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="baptismDateInput">Date Baptized *</label>
+                    <input type="date" id="baptismDateInput" required />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="baptismName">Full Name *</label>
+                    <input type="text" id="baptismName" required placeholder="e.g. Kwame Boateng" />
+                  </div>
+                  <div class="form-group">
+                    <label for="baptismGender">Gender *</label>
+                    <select id="baptismGender" required>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
                     </select>
                   </div>
                 </div>
                 <div class="form-row">
                   <div class="form-group">
-                    <label for="altarPhone">Phone (Optional)</label>
-                    <input type="tel" id="altarPhone" placeholder="e.g. 024..." />
+                    <label for="baptismDistrict">District *</label>
+                    <select id="baptismDistrict" required></select>
                   </div>
                   <div class="form-group">
-                    <label for="altarNotes">Notes (Optional)</label>
-                    <input type="text" id="altarNotes" placeholder="Follow-up notes" />
+                    <label for="baptismMinister">Baptized By (Minister) *</label>
+                    <input type="text" id="baptismMinister" required placeholder="Name of minister who baptized" />
                   </div>
                 </div>
-                <button type="submit" class="btn btn-secondary btn-block">+ Save Altar Call / Baptism Record</button>
+                <div class="form-group">
+                  <label for="baptismPhone">Phone (Optional)</label>
+                  <input type="tel" id="baptismPhone" placeholder="e.g. 024..." />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">+ Save Water Baptism Record</button>
               </form>
-            </div>
 
-            <div class="card">
-              <h3>Altar Call &amp; Baptism Summary (<span class="current-altar-sec-text">Youth</span> • <span class="current-altar-day-text">Day 1</span>)</h3>
-              <p class="helper-text">Combines named records above plus any direct counts entered below.</p>
-              <div class="table-responsive">
-                <table class="data-table compact" id="altarSummaryTable">
+              <div class="table-responsive" style="margin-top:16px;">
+                <table class="data-table compact" id="baptismDaySummaryTable">
                   <thead>
                     <tr>
-                      <th>Category</th>
+                      <th>Day / Date</th>
                       <th>Male (Manual)</th>
                       <th>Female (Manual)</th>
-                      <th>Total (All)</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                  <tfoot></tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>Altar Call List (<span class="current-altar-sec-text">Youth</span> — All Days)</h3>
+              <div class="table-responsive">
+                <table class="data-table" id="altarListTable">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Name</th>
+                      <th>Gender</th>
+                      <th>District</th>
+                      <th>Date</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody></tbody>
                 </table>
               </div>
             </div>
-          </div>
 
-          <div class="card">
-            <h3>Altar Call &amp; Water Baptism List (<span class="current-altar-sec-text">Youth</span> • <span class="current-altar-day-text">Day 1</span>)</h3>
-            <div class="table-responsive">
-              <table class="data-table" id="altarListTable">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Full Name</th>
-                    <th>Gender</th>
-                    <th>District</th>
-                    <th>Type</th>
-                    <th>Phone</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
+            <div class="card">
+              <h3>Water Baptism List (<span class="current-altar-sec-text">Youth</span> — All Days)</h3>
+              <div class="table-responsive">
+                <table class="data-table" id="baptismListTable">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Name</th>
+                      <th>Gender</th>
+                      <th>District</th>
+                      <th>Date Baptized</th>
+                      <th>Baptized By</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>

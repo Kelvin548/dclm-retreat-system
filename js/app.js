@@ -582,85 +582,132 @@
   }
 
   /* ---------------- Render: Altar Call & Water Baptism ---------------- */
+  const RETREAT_DATES_ISO = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'];
+
   function renderAltarTab() {
     renderSectionPills('#altarSectionPills', activeSection, (secId) => {
       activeSection = secId;
       renderAltarTab();
     });
-    renderDayPills('#altarDayPills', activeSection, activeAltarDay, (idx) => {
-      activeAltarDay = idx;
-      renderAltarTab();
+
+    const distOpts = state.districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    [$('#altarDistrict'), $('#baptismDistrict')].forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = distOpts;
+      if (state.districts.includes(prev)) sel.value = prev;
     });
 
-    const altarDist = $('#altarDistrict');
-    const prev = altarDist.value;
-    altarDist.innerHTML = state.districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
-    if (state.districts.includes(prev)) altarDist.value = prev;
+    if (!$('#altarDateInput').value) {
+      $('#altarDateInput').value = RETREAT_DATES_ISO[Number($('#altarDaySelect').value) || 0];
+    }
+    if (!$('#baptismDateInput').value) {
+      $('#baptismDateInput').value = RETREAT_DATES_ISO[Number($('#baptismDaySelect').value) || 0];
+    }
 
-    const day = state.sectionsData[activeSection][activeAltarDay];
     $$('.current-altar-sec-text').forEach((el) => (el.textContent = getSectionShort(activeSection)));
-    $$('.current-altar-day-text').forEach((el) => (el.textContent = `Day ${day.dayNumber}`));
 
-    const hc = computeDayHeadcounts(day);
-    const summaryRows = [
-      { key: 'altarCall', label: 'Altar Call (New Converts)' },
-      { key: 'waterBaptism', label: 'Water Baptism' }
-    ];
-    $('#altarSummaryTable tbody').innerHTML = summaryRows
-      .map(
-        (r) => `
-      <tr>
-        <td><strong>${r.label}</strong></td>
-        <td><input type="number" min="0" class="table-num-input altar-hc-input" data-cat="${r.key}" data-field="male" value="${hc[r.key].manualMale}" /></td>
-        <td><input type="number" min="0" class="table-num-input altar-hc-input" data-cat="${r.key}" data-field="female" value="${hc[r.key].manualFemale}" /></td>
-        <td><strong>${hc[r.key].total}</strong> <small style="color:var(--muted)">(${hc[r.key].male}M / ${hc[r.key].female}F)</small></td>
-      </tr>`
-      )
-      .join('');
+    const days = state.sectionsData[activeSection] || [];
+    let totAltarM = 0, totAltarF = 0, totBapM = 0, totBapF = 0;
+    const altarRows = [];
+    const bapRows = [];
+
+    days.forEach((day, idx) => {
+      const hc = computeDayHeadcounts(day);
+      totAltarM += hc.altarCall.male;
+      totAltarF += hc.altarCall.female;
+      totBapM += hc.waterBaptism.male;
+      totBapF += hc.waterBaptism.female;
+
+      altarRows.push(`
+        <tr>
+          <td><strong>Day ${day.dayNumber}</strong> <small style="color:var(--muted)">(${escapeHtml(day.dateLabel)})</small></td>
+          <td><input type="number" min="0" class="table-num-input altar-hc-input" data-day="${idx}" data-cat="altarCall" data-field="male" value="${hc.altarCall.manualMale}" /></td>
+          <td><input type="number" min="0" class="table-num-input altar-hc-input" data-day="${idx}" data-cat="altarCall" data-field="female" value="${hc.altarCall.manualFemale}" /></td>
+          <td><strong>${hc.altarCall.total}</strong></td>
+        </tr>`);
+
+      bapRows.push(`
+        <tr>
+          <td><strong>Day ${day.dayNumber}</strong> <small style="color:var(--muted)">(${escapeHtml(day.dateLabel)})</small></td>
+          <td><input type="number" min="0" class="table-num-input altar-hc-input" data-day="${idx}" data-cat="waterBaptism" data-field="male" value="${hc.waterBaptism.manualMale}" /></td>
+          <td><input type="number" min="0" class="table-num-input altar-hc-input" data-day="${idx}" data-cat="waterBaptism" data-field="female" value="${hc.waterBaptism.manualFemale}" /></td>
+          <td><strong>${hc.waterBaptism.total}</strong></td>
+        </tr>`);
+    });
+
+    $('#altarTotalBadge').textContent = `Total: ${totAltarM + totAltarF}`;
+    $('#baptismTotalBadge').textContent = `Total: ${totBapM + totBapF}`;
+
+    $('#altarDaySummaryTable tbody').innerHTML = altarRows.join('');
+    $('#altarDaySummaryTable tfoot').innerHTML = `<tr><td>TOTAL</td><td>${totAltarM} M</td><td>${totAltarF} F</td><td>${totAltarM + totAltarF}</td></tr>`;
+
+    $('#baptismDaySummaryTable tbody').innerHTML = bapRows.join('');
+    $('#baptismDaySummaryTable tfoot').innerHTML = `<tr><td>TOTAL</td><td>${totBapM} M</td><td>${totBapF} F</td><td>${totBapM + totBapF}</td></tr>`;
 
     $$('.altar-hc-input').forEach((inp) => {
       inp.addEventListener('change', (e) => {
+        const dIdx = Number(e.target.dataset.day);
         const cat = e.target.dataset.cat;
         const field = e.target.dataset.field;
-        if (!day.headcounts) day.headcounts = {};
-        if (!day.headcounts[cat]) day.headcounts[cat] = { male: 0, female: 0 };
-        day.headcounts[cat][field] = Math.max(0, parseInt(e.target.value || '0', 10));
+        const d = state.sectionsData[activeSection][dIdx];
+        if (!d.headcounts) d.headcounts = {};
+        if (!d.headcounts[cat]) d.headcounts[cat] = { male: 0, female: 0 };
+        d.headcounts[cat][field] = Math.max(0, parseInt(e.target.value || '0', 10));
         persist();
         renderAltarTab();
       });
     });
 
-    const list = day.altarRecords || [];
-    const tbody = $('#altarListTable tbody');
-    if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No Altar Call or Water Baptism records in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
-      return;
-    }
+    // Render separate lists across all days
+    const allAltar = [];
+    const allBaptism = [];
+    days.forEach((day, dIdx) => {
+      (day.altarRecords || []).forEach((a) => {
+        if (a.type === 'altar' || a.type === 'both') allAltar.push({ dIdx, dayNumber: day.dayNumber, dateLabel: day.dateLabel, a });
+        if (a.type === 'baptism' || a.type === 'both') allBaptism.push({ dIdx, dayNumber: day.dayNumber, dateLabel: day.dateLabel, a });
+      });
+    });
 
-    const typeLabels = {
-      altar: '<span class="badge badge-amber">Altar Call</span>',
-      baptism: '<span class="badge badge-blue">Water Baptism</span>',
-      both: '<span class="badge badge-amber">Altar Call</span> <span class="badge badge-blue">Baptism</span>'
-    };
+    const altarTbody = $('#altarListTable tbody');
+    altarTbody.innerHTML = allAltar.length
+      ? allAltar
+          .map(
+            ({ dIdx, dayNumber, a }, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><strong>${escapeHtml(a.name)}</strong></td>
+            <td>${a.gender === 'female' ? 'Female' : 'Male'}</td>
+            <td>${escapeHtml(a.district)}</td>
+            <td>Day ${dayNumber} (${escapeHtml(a.recordDate || '')})</td>
+            <td><button type="button" class="btn btn-danger-outline btn-xs del-altar-btn" data-day="${dIdx}" data-id="${escapeHtml(a.id)}">Remove</button></td>
+          </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No Altar Call records in ${escapeHtml(getSectionLabel(activeSection))} yet.</td></tr>`;
 
-    tbody.innerHTML = list
-      .map(
-        (a, i) => `
-      <tr>
-        <td>${i + 1}</td>
-        <td><strong>${escapeHtml(a.name)}</strong></td>
-        <td>${a.gender === 'female' ? 'Female' : 'Male'}</td>
-        <td>${escapeHtml(a.district)}</td>
-        <td>${typeLabels[a.type] || a.type}</td>
-        <td>${escapeHtml(a.phone || '—')}</td>
-        <td><button type="button" class="btn btn-danger-outline btn-xs del-altar-btn" data-id="${escapeHtml(a.id)}">Remove</button></td>
-      </tr>`
-      )
-      .join('');
+    const bapTbody = $('#baptismListTable tbody');
+    bapTbody.innerHTML = allBaptism.length
+      ? allBaptism
+          .map(
+            ({ dIdx, a }, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><strong>${escapeHtml(a.name)}</strong></td>
+            <td>${a.gender === 'female' ? 'Female' : 'Male'}</td>
+            <td>${escapeHtml(a.district)}</td>
+            <td>${escapeHtml(a.recordDate || '—')}</td>
+            <td>${escapeHtml(a.baptizedBy || '—')}</td>
+            <td><button type="button" class="btn btn-danger-outline btn-xs del-altar-btn" data-day="${dIdx}" data-id="${escapeHtml(a.id)}">Remove</button></td>
+          </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No Water Baptism records in ${escapeHtml(getSectionLabel(activeSection))} yet.</td></tr>`;
 
     $$('.del-altar-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        day.altarRecords = day.altarRecords.filter((a) => a.id !== btn.dataset.id);
+        const dIdx = Number(btn.dataset.day);
+        const d = state.sectionsData[activeSection][dIdx];
+        d.altarRecords = (d.altarRecords || []).filter((a) => a.id !== btn.dataset.id);
         persist('Record removed');
         renderAltarTab();
       });
@@ -1400,28 +1447,67 @@
       setTimeout(() => (hcCard.style.boxShadow = ''), 900);
     });
 
-    // Add Altar Call / Water Baptism record
+    // Auto-fill date when Altar Call / Baptism program day changes
+    $('#altarDaySelect').addEventListener('change', (e) => {
+      $('#altarDateInput').value = RETREAT_DATES_ISO[Number(e.target.value) || 0];
+    });
+    $('#baptismDaySelect').addEventListener('change', (e) => {
+      $('#baptismDateInput').value = RETREAT_DATES_ISO[Number(e.target.value) || 0];
+    });
+
+    // Add Altar Call record
     $('#altarForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#altarName').value.trim();
       if (!name) return;
 
-      const day = state.sectionsData[activeSection][activeAltarDay];
+      const dIdx = Number($('#altarDaySelect').value) || 0;
+      const day = state.sectionsData[activeSection][dIdx];
       if (!day.altarRecords) day.altarRecords = [];
       day.altarRecords.unshift({
         id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name,
         gender: $('#altarGender').value,
         district: $('#altarDistrict').value,
-        type: $('#altarType').value,
-        phone: $('#altarPhone').value.trim(),
-        notes: $('#altarNotes').value.trim(),
-        createdAt: new Date().toISOString()
+        type: 'altar',
+        recordDate: $('#altarDateInput').value,
+        phone: $('#altarPhone').value.trim()
       });
 
       e.target.reset();
+      $('#altarDaySelect').value = String(dIdx);
+      $('#altarDateInput').value = RETREAT_DATES_ISO[dIdx];
       $('#altarName').focus();
-      persist(`Saved record for ${name}`);
+      persist(`Saved Altar Call record for ${name}`);
+      renderAltarTab();
+    });
+
+    // Add Water Baptism record
+    $('#baptismForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('#baptismName').value.trim();
+      const baptizedBy = $('#baptismMinister').value.trim();
+      if (!name) return;
+
+      const dIdx = Number($('#baptismDaySelect').value) || 0;
+      const day = state.sectionsData[activeSection][dIdx];
+      if (!day.altarRecords) day.altarRecords = [];
+      day.altarRecords.unshift({
+        id: `b_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        gender: $('#baptismGender').value,
+        district: $('#baptismDistrict').value,
+        type: 'baptism',
+        recordDate: $('#baptismDateInput').value,
+        baptizedBy,
+        phone: $('#baptismPhone').value.trim()
+      });
+
+      e.target.reset();
+      $('#baptismDaySelect').value = String(dIdx);
+      $('#baptismDateInput').value = RETREAT_DATES_ISO[dIdx];
+      $('#baptismName').focus();
+      persist(`Saved Water Baptism record for ${name}`);
       renderAltarTab();
     });
 
