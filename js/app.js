@@ -133,11 +133,20 @@
       };
     });
 
+    let namedGenMale = 0;
+    let namedGenFemale = 0;
+
     (day.participants || []).forEach((p) => {
       const g = p.gender === 'female' ? 'female' : 'male';
+      if (g === 'female') namedGenFemale += 1;
+      else namedGenMale += 1;
+
       if (p.role === 'member') res.members[g] += 1;
       if (p.role === 'visitor') res.visitors[g] += 1;
-      if (p.role === 'worker') res.workers[g] += 1;
+      if (p.role === 'worker') {
+        res.workers[g] += 1;
+        res.members[g] += 1; // Every worker is also counted as a member (without double-counting General Attendance)
+      }
       if (p.altarCall) res.altarCall[g] += 1;
       if (p.waterBaptism) res.waterBaptism[g] += 1;
     });
@@ -152,9 +161,9 @@
       res[c].total = res[c].male + res[c].female;
     });
 
-    // General Attendance = A (members) + B (visitors) + C (workers)
-    const genMale = res.members.male + res.visitors.male + res.workers.male;
-    const genFemale = res.members.female + res.visitors.female + res.workers.female;
+    // General Attendance = manual (A+B+C) + unique named participants (no double-counting workers)
+    const genMale = res.members.manualMale + res.visitors.manualMale + res.workers.manualMale + namedGenMale;
+    const genFemale = res.members.manualFemale + res.visitors.manualFemale + res.workers.manualFemale + namedGenFemale;
     res.general = {
       male: genMale,
       female: genFemale,
@@ -535,9 +544,9 @@
     });
 
     const roleLabels = {
-      member: 'Member (A)',
-      visitor: 'Visitor/NC (B)',
-      worker: 'Worker/Leader (C)'
+      member: 'Member',
+      visitor: 'Visitor / New Comer',
+      worker: 'Worker / Leader (Member)'
     };
 
     const tbody = $('#participantsListTable tbody');
