@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DCLM Mampong Division — Youth Retreat Attendance &amp; Registration</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-badge">DCLM</div>
+        <div class="brand-text">
+          <strong>Mampong Division</strong>
+          <span>Youth Retreat System</span>
+        </div>
+        <button class="icon-btn mobile-close" id="closeSidebarBtn" aria-label="Close menu">&times;</button>
+      </div>
+
+      <nav class="nav-menu" id="navMenu">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-icon">&#127968;</span>
+          <span>Front Page &amp; Flyer</span>
+        </button>
+        <button class="nav-item" data-tab="registration">
+          <span class="nav-icon">&#128221;</span>
+          <span>Registration</span>
+        </button>
+        <button class="nav-item" data-tab="attendance">
+          <span class="nav-icon">&#128202;</span>
+          <span>Daily Attendance</span>
+        </button>
+        <button class="nav-item" data-tab="observations">
+          <span class="nav-icon">&#128220;</span>
+          <span>Notes &amp; Preachers</span>
+        </button>
+        <button class="nav-item" data-tab="report">
+          <span class="nav-icon">&#128196;</span>
+          <span>5-Day Report</span>
+        </button>
+        <button class="nav-item" data-tab="sync">
+          <span class="nav-icon">&#128257;</span>
+          <span>Share &amp; Merge Data</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <span class="nav-icon">&#9881;&#65039;</span>
+          <span>Program Setup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="officer-chip">
+          <small>Prepared by</small>
+          <strong id="sidebarOfficerName">Kelvyn Honora</strong>
+          <span id="sidebarOfficerRole">Attendance &amp; Registration Officer</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="openSidebarBtn" aria-label="Open menu">&#9776;</button>
+          <div>
+            <h1 class="page-title" id="topbarTitle">Front Page &amp; Overview</h1>
+            <p class="page-subtitle" id="topbarSubtitle">Deeper Christian Life Ministry • Mampong Division</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="save-indicator" id="saveIndicator">Saved locally</span>
+          <button class="btn btn-outline btn-sm" id="quickExportBtn" title="Export your data to share with other leaders">Export Data</button>
+          <button class="btn btn-primary btn-sm" id="quickReportBtn">View Report</button>
+        </div>
+      </header>
+
+      <!-- Tab: Overview / Front Page -->
+      <main class="content-wrap">
+        <section class="tab-panel active" id="tab-overview">
+          <div class="hero-grid">
+            <div class="card hero-info-card">
+              <div class="pill-tag">FIVE-DAY YOUTH PROGRAM</div>
+              <h2 id="heroProgramName">THE GREAT REDEMPTION POWER</h2>
+              <p class="hero-meta">
+                <span><strong>Venue:</strong> <span id="heroVenue">Adiemmra</span></span>
+                <span><strong>Date:</strong> <span id="heroDates">24th – 28th December, 2026</span></span>
+                <span><strong>Officer:</strong> <span id="heroOfficer">Kelvyn Honora</span></span>
+              </p>
+              <p class="hero-desc">
+                Digital Attendance &amp; Registration Portal for Mampong Division Youth Retreat.
+                Register participants, record session attendance, log daily observations &amp; preachers,
+                and compile the official 5-day report automatically.
+              </p>
+              <div class="hero-cta-row">
+                <button class="btn btn-primary" data-goto="registration">+ Register Participants</button>
+                <button class="btn btn-secondary" data-goto="attendance">Record Attendance</button>
+                <button class="btn btn-outline" data-goto="sync">Merge Leader Records</button>
+              </div>
+            </div>
+
+            <!-- Program Flyer Card -->
+            <div class="card flyer-card">
+              <div class="card-header-row">
+                <h3>Program Flyer</h3>
+                <label class="btn btn-outline btn-xs upload-label" for="flyerUploadInput">
+                  Upload / Change Flyer
+                </label>
+                <input type="file" id="flyerUploadInput" accept="image/*" hidden />
+              </div>
+              <div class="flyer-preview-box" id="flyerPreviewBox">
+                <div class="flyer-placeholder" id="flyerPlaceholder">
+                  <div class="flyer-placeholder-icon">&#128444;&#65039;</div>
+                  <p><strong>Program Flyer Area</strong></p>
+                  <p>Upload your retreat flyer image here (or it can be embedded directly in the repo once you share it).</p>
+                </div>
+                <img id="flyerImage" alt="Retreat Program Flyer" class="flyer-img hidden" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Live KPI Summary -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Registered</span>
+              <strong class="kpi-value" id="kpiTotalRegistered">0</strong>
+              <span class="kpi-sub" id="kpiRegBreakdown">0 Boys • 0 Girls • 0 NM</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Visitors</span>
+              <strong class="kpi-value" id="kpiTotalVisitors">0</strong>
+              <span class="kpi-sub">Across all 5 days</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Highest Session</span>
+              <strong class="kpi-value" id="kpiHighestScore">—</strong>
+              <span class="kpi-sub" id="kpiHighestLabel">No attendance recorded yet</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Lowest Session</span>
+              <strong class="kpi-value" id="kpiLowestScore">—</strong>
+              <span class="kpi-sub" id="kpiLowestLabel">No attendance recorded yet</span>
+            </div>
+          </div>
+
+          <!-- District Breakdown Overview -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3>Cumulative Registration by District (All 5 Days)</h3>
+              <button class="btn btn-outline btn-xs" data-goto="registration">Open Registration</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="overviewDistrictTable">
+                <thead>
+                  <tr>
+                    <th>District</th>
+                    <th>Boys</th>
+                    <th>Girls</th>
+                    <th>NM (New Members)</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Registration -->
+        <section class="tab-panel" id="tab-registration">
+          <div class="day-bar card">
+            <div class="day-bar-left">
+              <span class="day-bar-label">Select Program Day:</span>
+              <div class="day-pills" id="regDayPills"></div>
+            </div>
+            <div class="day-bar-right">
+              <label class="inline-field">
+                <span>Date Label:</span>
+                <input type="text" id="regDayDateInput" class="input-sm" placeholder="e.g. 24th Dec" />
+              </label>
+              <label class="inline-field">
+                <span>Visitors Today:</span>
+                <input type="number" id="regVisitorsInput" class="input-sm input-num" min="0" value="0" />
+              </label>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <!-- Individual Participant Form -->
+            <div class="card">
+              <div class="card-header-row">
+                <h3>Register Participant (<span class="current-day-text">Day 1</span>)</h3>
+                <span class="badge badge-blue">Auto-tallies to District table</span>
+              </div>
+              <form id="participantForm" class="form-stack">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="partName">Full Name *</label>
+                    <input type="text" id="partName" required placeholder="e.g. Kwame Mensah" />
+                  </div>
+                  <div class="form-group">
+                    <label for="partGender">Gender *</label>
+                    <select id="partGender" required>
+                      <option value="boys">Boy</option>
+                      <option value="girls">Girl</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="partDistrict">District *</label>
+                    <select id="partDistrict" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="partCategory">Status *</label>
+                    <select id="partCategory" required>
+                      <option value="member">Member</option>
+                      <option value="nm">NM (New Member)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="partPhone">Phone (Optional)</label>
+                    <input type="tel" id="partPhone" placeholder="e.g. 024..." />
+                  </div>
+                  <div class="form-group">
+                    <label for="partNotes">Notes (Optional)</label>
+                    <input type="text" id="partNotes" placeholder="Age group / remarks" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">+ Add Participant</button>
+              </form>
+            </div>
+
+            <!-- Quick Summary / Direct Count Entry -->
+            <div class="card">
+              <div class="card-header-row">
+                <h3>District Registration Summary (<span class="current-day-text">Day 1</span>)</h3>
+                <span class="badge badge-amber" title="You can also type extra counts directly if some people weren't entered by name">Direct + Individual</span>
+              </div>
+              <p class="helper-text">
+                Counts below combine <strong>named participants</strong> plus any <strong>manual/bulk counts</strong> you enter directly.
+              </p>
+              <div class="table-responsive">
+                <table class="data-table compact" id="dayDistrictTable">
+                  <thead>
+                    <tr>
+                      <th>District</th>
+                      <th>Boys (Manual)</th>
+                      <th>Girls (Manual)</th>
+                      <th>NM (Manual)</th>
+                      <th>Total (All)</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                  <tfoot></tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Registered Participants List -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3>Registered Participants List (<span class="current-day-text">Day 1</span>)</h3>
+              <div class="filter-row">
+                <input type="search" id="partSearchInput" class="input-sm" placeholder="Search name or district..." />
+                <select id="partDistrictFilter" class="input-sm">
+                  <option value="">All Districts</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="participantsListTable">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Full Name</th>
+                    <th>Gender</th>
+                    <th>District</th>
+                    <th>Status</th>
+                    <th>Phone</th>
+                    <th>Notes</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Daily Attendance -->
+        <section class="tab-panel" id="tab-attendance">
+          <div class="day-bar card">
+            <div class="day-bar-left">
+              <span class="day-bar-label">Select Program Day:</span>
+              <div class="day-pills" id="attDayPills"></div>
+            </div>
+            <div class="day-bar-right">
+              <span class="helper-text" id="attDayDateLabel">Date: 24th</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <h3>Number of Attendees per Activity (<span class="current-att-day-text">Day 1</span>)</h3>
+              <button class="btn btn-outline btn-xs" id="addCustomSessionBtn">+ Add Activity to Day</button>
+            </div>
+            <p class="helper-text">
+              Enter Boys and Girls counts for each session. Totals and highest/lowest scores update automatically. Leave blank or 0 for sessions not held on a day (e.g. Day 5).
+            </p>
+            <div class="table-responsive">
+              <table class="data-table" id="attendanceTable">
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Activity / Session Title</th>
+                    <th>Boys</th>
+                    <th>Girls</th>
+                    <th>Total</th>
+                    <th>Preacher / Minister (Optional)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Notes & Preachers -->
+        <section class="tab-panel" id="tab-observations">
+          <div class="day-bar card">
+            <div class="day-bar-left">
+              <span class="day-bar-label">Select Program Day:</span>
+              <div class="day-pills" id="obsDayPills"></div>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>Daily Observations (<span class="current-obs-day-text">Day 1</span>)</h3>
+              <div class="form-stack">
+                <div class="form-group">
+                  <label for="obsGoodInput">Good Things Observed (one per line)</label>
+                  <textarea id="obsGoodInput" rows="4" placeholder="e.g.&#10;High turnout on the first day&#10;Participants were cooperative during registration"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="obsChallengesInput">Challenges / Bad Things Observed (one per line)</label>
+                  <textarea id="obsChallengesInput" rows="4" placeholder="e.g.&#10;Some participants arrived late&#10;Long queues during registration"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Overall Program Summary &amp; General Observations</h3>
+              <div class="form-stack">
+                <div class="form-group">
+                  <label for="overallAchievements">Overall Achievements (one per line)</label>
+                  <textarea id="overallAchievements" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="overallChallenges">Overall Challenges (one per line)</label>
+                  <textarea id="overallChallenges" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="overallConclusion">Conclusion</label>
+                  <textarea id="overallConclusion" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="overallRecommendations">Recommendations (one per line)</label>
+                  <textarea id="overallRecommendations" rows="2"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>General Observation (Youth Camp, Service/Food, Security)</h3>
+            <div class="two-col-grid">
+              <div class="form-group">
+                <label for="genObsYouth">General Youth &amp; Auxiliary Performance</label>
+                <textarea id="genObsYouth" rows="4" placeholder="Notes on choristers, teachers, innovative measures, etc."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="genObsService">Service / Food &amp; Security Observations</label>
+                <textarea id="genObsService" rows="4" placeholder="Notes on food/porridge administration, timing, security positioning, etc."></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: 5-Day Report -->
+        <section class="tab-panel" id="tab-report">
+          <div class="report-toolbar card no-print">
+            <div>
+              <h3>Official 5-Day Program Report</h3>
+              <p class="helper-text">Auto-compiled from all daily registrations, attendance records, preachers, and observations.</p>
+            </div>
+            <div class="toolbar-btns">
+              <button class="btn btn-outline" id="downloadWordBtn">Download Word (.doc)</button>
+              <button class="btn btn-primary" id="printReportBtn">Print / Save as PDF</button>
+            </div>
+          </div>
+
+          <article class="report-document card" id="reportDocument"></article>
+        </section>
+
+        <!-- Tab: Share & Merge Data -->
+        <section class="tab-panel" id="tab-sync">
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>1. Export Your Records (For Leaders)</h3>
+              <p class="helper-text">
+                Entered records on your phone or laptop? Download your data file and send it via WhatsApp or email to the Attendance &amp; Registration Officer.
+              </p>
+              <div class="form-stack">
+                <button class="btn btn-primary" id="exportJsonBtn">Download My Data (.json)</button>
+                <button class="btn btn-outline" id="exportCsvBtn">Download Participants List (.csv / Excel)</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>2. Import &amp; Merge Leader Files (For Officer)</h3>
+              <p class="helper-text">
+                Combine records from multiple leaders into one master report.
+                <strong>Smart Merge</strong> adds new participants without deleting your existing records.
+              </p>
+              <div class="form-stack">
+                <label class="btn btn-secondary upload-label" for="importMergeInput">
+                  Import &amp; Merge Leader File (.json)
+                </label>
+                <input type="file" id="importMergeInput" accept=".json,application/json" hidden />
+
+                <label class="btn btn-outline upload-label" for="importReplaceInput">
+                  Restore / Replace Full Backup (.json)
+                </label>
+                <input type="file" id="importReplaceInput" accept=".json,application/json" hidden />
+              </div>
+              <div id="mergeStatusMsg" class="status-banner hidden"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Sample Data &amp; Reset</h3>
+            <p class="helper-text">
+              Want to preview how a complete report looks using your 2025 retreat figures, or clear everything to start fresh for this year?
+            </p>
+            <div class="hero-cta-row">
+              <button class="btn btn-outline" id="load2025SampleBtn">Load 2025 Report as Sample</button>
+              <button class="btn btn-danger-outline" id="resetAllDataBtn">Clear All Data (Start Fresh)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Program Setup / Settings -->
+        <section class="tab-panel" id="tab-settings">
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>Program &amp; Officer Details</h3>
+              <div class="form-stack">
+                <div class="form-group">
+                  <label for="setMinistry">Ministry / Organization</label>
+                  <input type="text" id="setMinistry" />
+                </div>
+                <div class="form-group">
+                  <label for="setDivision">Division &amp; Event Title</label>
+                  <input type="text" id="setDivision" />
+                </div>
+                <div class="form-group">
+                  <label for="setProgramName">Name / Theme of Program</label>
+                  <input type="text" id="setProgramName" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="setVenue">Venue</label>
+                    <input type="text" id="setVenue" />
+                  </div>
+                  <div class="form-group">
+                    <label for="setDates">Program Dates</label>
+                    <input type="text" id="setDates" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="setOfficer">Prepared By (Officer Name)</label>
+                    <input type="text" id="setOfficer" />
+                  </div>
+                  <div class="form-group">
+                    <label for="setRole">Role</label>
+                    <input type="text" id="setRole" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="setIntro">Report Introduction</label>
+                  <textarea id="setIntro" rows="3"></textarea>
+                </div>
+                <button class="btn btn-primary" id="saveSettingsBtn">Save Program Details</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Manage Districts &amp; Default Sessions</h3>
+              <div class="form-stack">
+                <div class="form-group">
+                  <label for="setDistricts">Districts (one per line)</label>
+                  <textarea id="setDistricts" rows="7"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="setSessions">Default Daily Activities / Sessions (one per line)</label>
+                  <textarea id="setSessions" rows="7"></textarea>
+                </div>
+                <button class="btn btn-secondary" id="saveListsBtn">Update Districts &amp; Sessions</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
