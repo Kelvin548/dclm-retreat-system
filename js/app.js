@@ -1569,7 +1569,8 @@
       const name = $('#regUserName').value.trim();
       const email = $('#regUserEmail').value.trim().toLowerCase();
       const phone = $('#regUserPhone').value.trim();
-      const section = $('#regUserSection').value;
+      const role = $('#regUserRole').value;
+      const section = role === 'head_usher' ? 'all' : $('#regUserSection').value;
       const password = $('#regUserPassword').value;
 
       if ((state.users || []).some((u) => u.email.toLowerCase() === email)) {
@@ -1584,7 +1585,7 @@
         email,
         phone,
         password,
-        role: 'leader',
+        role,
         section,
         lastActive: new Date().toISOString()
       };
