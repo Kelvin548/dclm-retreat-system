@@ -1661,7 +1661,7 @@
         subLocation: $('#partSubLocation').value.trim(),
         role: $('#partRole').value,
         phone: $('#partPhone').value.trim(),
-        notes: $('#partNotes').value.trim(),
+        notes: '',
         submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
       });
