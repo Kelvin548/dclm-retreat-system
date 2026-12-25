@@ -64,7 +64,7 @@
       if (getRes.ok) {
         const remote = await getRes.json();
         if (remote && remote.sectionsData) {
-          const { merged } = mergeAppData(state, remote);
+          const { merged } = mergeAppData(state, remote, false);
           merged.firebaseUrl = state.firebaseUrl;
           state = merged;
           saveState(state);
@@ -96,7 +96,7 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const incoming = await res.json();
       if (incoming && incoming.sectionsData) {
-        const { merged, addedParticipants } = mergeAppData(state, incoming);
+        const { merged, addedParticipants } = mergeAppData(state, incoming, true);
         merged.firebaseUrl = state.firebaseUrl;
         state = merged;
         saveState(state);
@@ -779,7 +779,7 @@
         </td>
         <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="male" value="${sess.male}" placeholder="—" /></td>
         <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="female" value="${sess.female}" placeholder="—" /></td>
-        <td><strong>${total === '' ? '—' : total}</strong></td>
+        <td><strong class="att-row-total">${total === '' ? '—' : total}</strong></td>
         <td><input type="text" class="input-sm att-preacher-input" data-idx="${idx}" value="${escapeHtml(sess.preacher || '')}" placeholder="Preacher name &amp; role" /></td>
         <td><button type="button" class="btn btn-danger-outline btn-xs del-sess-btn" data-idx="${idx}">Remove</button></td>
       `;
@@ -793,16 +793,19 @@
     `;
 
     $$('.att-num-input').forEach((inp) => {
-      const saveNum = (e, shouldRerender) => {
+      const saveNum = (e) => {
         const idx = Number(e.target.dataset.idx);
         const field = e.target.dataset.field;
         const val = e.target.value.trim();
         day.attendance[idx][field] = val === '' ? '' : Math.max(0, parseInt(val, 10));
+        const s = day.attendance[idx];
+        const hasVal = s.male !== '' || s.female !== '';
+        const totEl = e.target.closest('tr').querySelector('.att-row-total');
+        if (totEl) totEl.textContent = hasVal ? (Number(s.male) || 0) + (Number(s.female) || 0) : '—';
         persist();
-        if (shouldRerender) renderAttendance();
       };
-      inp.addEventListener('input', (e) => saveNum(e, false));
-      inp.addEventListener('change', (e) => saveNum(e, true));
+      inp.addEventListener('input', saveNum);
+      inp.addEventListener('change', saveNum);
     });
 
     $$('.att-title-input').forEach((inp) => {

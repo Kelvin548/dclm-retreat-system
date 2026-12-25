@@ -392,7 +392,7 @@ function saveState(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-function mergeAppData(current, incoming) {
+function mergeAppData(current, incoming, preferIncoming = false) {
   if (!incoming || !incoming.sectionsData) {
     throw new Error('Invalid retreat data file.');
   }
@@ -456,14 +456,23 @@ function mergeAppData(current, incoming) {
       }
 
       // Attendance
+      if (!Array.isArray(curDay.attendance)) curDay.attendance = [];
       (incDay.attendance || []).forEach((incSess) => {
-        const match = (curDay.attendance || []).find(
+        const match = curDay.attendance.find(
           (s) => s.title.toLowerCase() === incSess.title.toLowerCase()
         );
         if (match) {
-          if (match.male === '' && incSess.male !== '') match.male = incSess.male;
-          if (match.female === '' && incSess.female !== '') match.female = incSess.female;
-          if (!match.preacher && incSess.preacher) match.preacher = incSess.preacher;
+          if (preferIncoming) {
+            if (incSess.male !== '' && incSess.male !== undefined) match.male = incSess.male;
+            if (incSess.female !== '' && incSess.female !== undefined) match.female = incSess.female;
+            if (incSess.preacher) match.preacher = incSess.preacher;
+          } else {
+            if (match.male === '' && incSess.male !== '') match.male = incSess.male;
+            if (match.female === '' && incSess.female !== '') match.female = incSess.female;
+            if (!match.preacher && incSess.preacher) match.preacher = incSess.preacher;
+          }
+        } else {
+          curDay.attendance.push({ ...incSess });
         }
       });
 
