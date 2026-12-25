@@ -7,7 +7,82 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Login / Register Gate -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-header">
+        <img src="assets/logo.png" alt="DCLM Logo" class="auth-logo" />
+        <div>
+          <h2>DCLM Mampong Division</h2>
+          <p>2026 December Retreat • Attendance &amp; Registration</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab-btn active" id="showLoginTabBtn">Sign In</button>
+        <button type="button" class="auth-tab-btn" id="showRegisterTabBtn">New Leader Registration</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm" class="form-stack">
+        <div class="form-group">
+          <label for="loginRole">Login As *</label>
+          <select id="loginRole" required>
+            <option value="leader">Leader / Worker</option>
+            <option value="head_usher">Head Usher (Full Monitoring &amp; Reports)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="loginEmail">Gmail Address *</label>
+          <input type="email" id="loginEmail" required placeholder="e.g. yourname@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password *</label>
+          <input type="password" id="loginPassword" required placeholder="Enter your password" />
+        </div>
+        <div id="loginErrorMsg" class="status-banner error-banner hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block">Sign In to Portal</button>
+        <p class="helper-text" style="text-align:center;margin:4px 0 0;">
+          Head Usher default login: <code>kelvinhonorajunior@gmail.com</code> / <code>admin123</code>
+        </p>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="form-stack hidden">
+        <div class="form-group">
+          <label for="regUserName">Full Name *</label>
+          <input type="text" id="regUserName" required placeholder="e.g. Kwame Mensah" />
+        </div>
+        <div class="form-group">
+          <label for="regUserEmail">Gmail Address *</label>
+          <input type="email" id="regUserEmail" required placeholder="e.g. kwame@gmail.com" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="regUserPhone">Phone Number *</label>
+            <input type="tel" id="regUserPhone" required placeholder="e.g. 024..." />
+          </div>
+          <div class="form-group">
+            <label for="regUserSection">Assigned Section *</label>
+            <select id="regUserSection" required>
+              <option value="youth">Youth Section</option>
+              <option value="campus">Campus Section</option>
+              <option value="children">Children's Section</option>
+              <option value="adult">Adult Section</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="regUserPassword">Create Password *</label>
+          <input type="password" id="regUserPassword" required minlength="4" placeholder="At least 4 characters" />
+        </div>
+        <div id="regErrorMsg" class="status-banner error-banner hidden"></div>
+        <button type="submit" class="btn btn-secondary btn-block">Register &amp; Enter Portal</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appShell">
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
@@ -48,15 +123,19 @@
           <span class="nav-icon">&#128220;</span>
           <span>Notes &amp; Preachers</span>
         </button>
-        <button class="nav-item" data-tab="report">
+        <button class="nav-item head-usher-only" data-tab="report">
           <span class="nav-icon">&#128196;</span>
           <span>Daily &amp; 5-Day Reports</span>
         </button>
-        <button class="nav-item" data-tab="sync">
+        <button class="nav-item head-usher-only" data-tab="users">
+          <span class="nav-icon">&#128101;</span>
+          <span>Head Usher Monitor</span>
+        </button>
+        <button class="nav-item head-usher-only" data-tab="sync">
           <span class="nav-icon">&#128257;</span>
           <span>Cloud Sync &amp; Merge</span>
         </button>
-        <button class="nav-item" data-tab="settings">
+        <button class="nav-item head-usher-only" data-tab="settings">
           <span class="nav-icon">&#9881;&#65039;</span>
           <span>Program Setup</span>
         </button>
@@ -64,10 +143,11 @@
 
       <div class="sidebar-footer">
         <div class="officer-chip">
-          <small>Prepared by</small>
+          <small id="sidebarRoleBadge">Signed in as</small>
           <strong id="sidebarOfficerName">Kelvyn Honora</strong>
           <span id="sidebarOfficerRole">Attendance &amp; Registration Officer</span>
         </div>
+        <button type="button" class="btn btn-outline btn-xs" id="logoutBtn" style="margin-top:10px;width:100%;background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);">Switch / Sign Out</button>
       </div>
     </aside>
 
@@ -579,7 +659,7 @@
           <div class="section-bar card">
             <span class="day-bar-label">View Records For:</span>
             <div class="section-pills" id="resultsSectionPills"></div>
-            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;" class="head-usher-only">
               <button class="btn btn-outline btn-sm" id="exportExcelSummaryBtn">Download Excel Summary (.csv)</button>
               <button class="btn btn-primary btn-sm" id="printResultsBtn">Print Results</button>
             </div>
@@ -803,6 +883,56 @@
           </div>
 
           <article class="report-document card" id="reportDocument"></article>
+        </section>
+
+        <!-- Tab: Head Usher Monitor & User Management -->
+        <section class="tab-panel" id="tab-users">
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h3>Head Usher Monitor — Registered Leaders &amp; Operators</h3>
+                <p class="helper-text" style="margin:2px 0 0;">View everyone operating on the site, edit their details, or reset their password.</p>
+              </div>
+              <button class="btn btn-outline btn-sm" id="refreshUsersBtn">Refresh Live Status</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="usersMonitorTable">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Full Name</th>
+                    <th>Gmail</th>
+                    <th>Phone</th>
+                    <th>Section</th>
+                    <th>Role</th>
+                    <th>Last Active</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Live Submission Monitor (Who Submitted What)</h3>
+            <p class="helper-text">Tracks recent participant, altar call, and baptism records submitted by leaders across all sections.</p>
+            <div class="table-responsive">
+              <table class="data-table" id="submissionMonitorTable">
+                <thead>
+                  <tr>
+                    <th>Submitted By</th>
+                    <th>Section</th>
+                    <th>Day</th>
+                    <th>Record Type</th>
+                    <th>Participant Name</th>
+                    <th>District</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- Tab: Cloud Sync & Merge Data -->

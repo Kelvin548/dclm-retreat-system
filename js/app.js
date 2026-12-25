@@ -3,7 +3,12 @@
  * Excel-Structured Headcounts, Results & Master Records, and Firebase REST Sync
  */
 (function () {
+  const SESSION_USER_KEY = 'dclm_retreat_current_user';
   let state = loadState();
+  let currentUser = null;
+  try {
+    currentUser = JSON.parse(localStorage.getItem(SESSION_USER_KEY) || 'null');
+  } catch (_) {}
   let activeSection = 'youth';
   let activeRegDay = 0;
   let activeAltarDay = 0;
@@ -264,6 +269,7 @@
     results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
     report: 'Daily & 5-Day Official Reports',
+    users: 'Head Usher Monitor & User Management',
     sync: 'Cloud Sync, Export & Merge',
     settings: 'Program Setup & Districts'
   };
@@ -283,6 +289,7 @@
     if (tab === 'results') renderResults();
     if (tab === 'observations') renderObservations();
     if (tab === 'report') renderReport();
+    if (tab === 'users') renderUsersMonitor();
     if (tab === 'sync') renderSyncTab();
     if (tab === 'settings') renderSettings();
   }
@@ -375,8 +382,14 @@
     $('#heroVenue').textContent = m.venue;
     $('#heroDates').textContent = m.dates;
     $('#heroOfficer').textContent = m.officer;
-    $('#sidebarOfficerName').textContent = m.officer;
-    $('#sidebarOfficerRole').textContent = m.role;
+    if (currentUser) {
+      $('#sidebarRoleBadge').textContent = currentUser.role === 'head_usher' ? 'Head Usher' : 'Leader / Worker';
+      $('#sidebarOfficerName').textContent = currentUser.name;
+      $('#sidebarOfficerRole').textContent = currentUser.email;
+    } else {
+      $('#sidebarOfficerName').textContent = m.officer;
+      $('#sidebarOfficerRole').textContent = m.role;
+    }
     $('#topbarSubtitle').textContent = `${m.ministry} • ${m.division}`;
 
     const img = $('#flyerImage');
@@ -1249,6 +1262,130 @@
     `;
   }
 
+  /* ---------------- Auth & Head Usher Monitor ---------------- */
+  function applyAuthSession() {
+    if (!currentUser) {
+      $('#authOverlay').classList.remove('hidden');
+      $('#appShell').classList.add('hidden');
+      return;
+    }
+    $('#authOverlay').classList.add('hidden');
+    $('#appShell').classList.remove('hidden');
+
+    const isHeadUsher = currentUser.role === 'head_usher';
+    $$('.head-usher-only').forEach((el) => {
+      el.classList.toggle('hidden', !isHeadUsher);
+    });
+
+    if (!isHeadUsher && currentUser.section && currentUser.section !== 'all') {
+      activeSection = currentUser.section;
+    }
+    renderOverview();
+  }
+
+  function renderUsersMonitor() {
+    const users = state.users || [];
+    const tbody = $('#usersMonitorTable tbody');
+    tbody.innerHTML = users
+      .map(
+        (u, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${escapeHtml(u.name)}</strong></td>
+        <td>${escapeHtml(u.email)}</td>
+        <td>${escapeHtml(u.phone || '—')}</td>
+        <td>${u.section === 'all' ? 'All Sections' : escapeHtml(getSectionShort(u.section || 'youth'))}</td>
+        <td>${u.role === 'head_usher' ? '<span class="badge badge-amber">Head Usher</span>' : '<span class="badge badge-blue">Leader</span>'}</td>
+        <td><small>${u.lastActive ? new Date(u.lastActive).toLocaleString() : '—'}</small></td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-xs edit-user-btn" data-id="${escapeHtml(u.id)}">Edit</button>
+          <button type="button" class="btn btn-secondary btn-xs reset-pw-btn" data-id="${escapeHtml(u.id)}">Reset Password</button>
+        </td>
+      </tr>`
+      )
+      .join('');
+
+    $$('.edit-user-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const u = state.users.find((x) => x.id === btn.dataset.id);
+        if (!u) return;
+        const newName = prompt('Full Name:', u.name);
+        if (newName === null) return;
+        const newPhone = prompt('Phone Number:', u.phone || '');
+        if (newPhone === null) return;
+        const newSec = prompt('Assigned Section (youth, campus, children, adult, or all):', u.section || 'youth');
+        if (newSec === null) return;
+        u.name = newName.trim() || u.name;
+        u.phone = newPhone.trim();
+        u.section = newSec.trim().toLowerCase() || u.section;
+        persist(`Updated details for ${u.name}`);
+        renderUsersMonitor();
+      });
+    });
+
+    $$('.reset-pw-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const u = state.users.find((x) => x.id === btn.dataset.id);
+        if (!u) return;
+        const newPw = prompt(`Enter new password for ${u.name} (${u.email}):`);
+        if (!newPw || newPw.trim().length < 4) {
+          if (newPw !== null) alert('Password must be at least 4 characters.');
+          return;
+        }
+        u.password = newPw.trim();
+        persist(`Password reset for ${u.name}`);
+      });
+    });
+
+    // Submission Monitor
+    const submissions = [];
+    SECTIONS.forEach((sec) => {
+      (state.sectionsData[sec.id] || []).forEach((day) => {
+        (day.participants || []).forEach((p) => {
+          submissions.push({
+            by: p.submittedBy || 'Unknown / Direct',
+            sec: sec.short,
+            day: `Day ${day.dayNumber}`,
+            type: p.role === 'worker' ? 'Worker/Leader' : p.role === 'visitor' ? 'Visitor' : 'Member',
+            name: p.name,
+            district: p.district,
+            at: p.createdAt || ''
+          });
+        });
+        (day.altarRecords || []).forEach((a) => {
+          submissions.push({
+            by: a.submittedBy || 'Unknown / Direct',
+            sec: sec.short,
+            day: `Day ${day.dayNumber}`,
+            type: a.type === 'baptism' ? 'Water Baptism' : 'Altar Call',
+            name: a.name,
+            district: a.district,
+            at: a.createdAt || ''
+          });
+        });
+      });
+    });
+    submissions.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+
+    const subTbody = $('#submissionMonitorTable tbody');
+    subTbody.innerHTML = submissions.length
+      ? submissions
+          .slice(0, 100)
+          .map(
+            (s) => `
+          <tr>
+            <td>${escapeHtml(s.by)}</td>
+            <td><span class="badge badge-blue">${escapeHtml(s.sec)}</span></td>
+            <td>${escapeHtml(s.day)}</td>
+            <td>${escapeHtml(s.type)}</td>
+            <td><strong>${escapeHtml(s.name)}</strong></td>
+            <td>${escapeHtml(s.district)}</td>
+          </tr>`
+          )
+          .join('')
+      : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No submissions recorded yet.</td></tr>';
+  }
+
   /* ---------------- Render: Sync & Settings ---------------- */
   function renderSyncTab() {
     $('#firebaseUrlInput').value = state.firebaseUrl || '';
@@ -1383,6 +1520,94 @@
 
   /* ---------------- Event Listeners ---------------- */
   function bindEvents() {
+    // Auth Tabs & Forms
+    $('#showLoginTabBtn').addEventListener('click', () => {
+      $('#showLoginTabBtn').classList.add('active');
+      $('#showRegisterTabBtn').classList.remove('active');
+      $('#loginForm').classList.remove('hidden');
+      $('#registerForm').classList.add('hidden');
+    });
+    $('#showRegisterTabBtn').addEventListener('click', () => {
+      $('#showRegisterTabBtn').classList.add('active');
+      $('#showLoginTabBtn').classList.remove('active');
+      $('#registerForm').classList.remove('hidden');
+      $('#loginForm').classList.add('hidden');
+    });
+
+    $('#loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('#loginErrorMsg');
+      errEl.classList.add('hidden');
+      await pullFromCloud(true);
+
+      const role = $('#loginRole').value;
+      const email = $('#loginEmail').value.trim().toLowerCase();
+      const password = $('#loginPassword').value;
+
+      const user = (state.users || []).find(
+        (u) => u.email.toLowerCase() === email && u.password === password && u.role === role
+      );
+      if (!user) {
+        errEl.textContent = 'Invalid Gmail, password, or selected role. If you are new, click "New Leader Registration".';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      user.lastActive = new Date().toISOString();
+      currentUser = user;
+      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+      persist(`Welcome, ${user.name}`);
+      applyAuthSession();
+    });
+
+    $('#registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('#regErrorMsg');
+      errEl.classList.add('hidden');
+      await pullFromCloud(true);
+
+      const name = $('#regUserName').value.trim();
+      const email = $('#regUserEmail').value.trim().toLowerCase();
+      const phone = $('#regUserPhone').value.trim();
+      const section = $('#regUserSection').value;
+      const password = $('#regUserPassword').value;
+
+      if ((state.users || []).some((u) => u.email.toLowerCase() === email)) {
+        errEl.textContent = 'This Gmail is already registered. Please sign in instead.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const newUser = {
+        id: `u_${Date.now()}`,
+        name,
+        email,
+        phone,
+        password,
+        role: 'leader',
+        section,
+        lastActive: new Date().toISOString()
+      };
+      if (!state.users) state.users = [];
+      state.users.push(newUser);
+      currentUser = newUser;
+      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(newUser));
+      e.target.reset();
+      persist(`Registered & signed in as ${name}`);
+      applyAuthSession();
+    });
+
+    $('#logoutBtn').addEventListener('click', () => {
+      currentUser = null;
+      localStorage.removeItem(SESSION_USER_KEY);
+      applyAuthSession();
+    });
+
+    $('#refreshUsersBtn').addEventListener('click', async () => {
+      await pullFromCloud(false);
+      renderUsersMonitor();
+    });
+
     $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
     $$('[data-goto]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.goto)));
 
@@ -1432,6 +1657,7 @@
         role: $('#partRole').value,
         phone: $('#partPhone').value.trim(),
         notes: $('#partNotes').value.trim(),
+        submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
       });
 
@@ -1471,7 +1697,9 @@
         district: $('#altarDistrict').value,
         type: 'altar',
         recordDate: $('#altarDateInput').value,
-        phone: $('#altarPhone').value.trim()
+        phone: $('#altarPhone').value.trim(),
+        submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
+        createdAt: new Date().toISOString()
       });
 
       e.target.reset();
@@ -1500,7 +1728,9 @@
         type: 'baptism',
         recordDate: $('#baptismDateInput').value,
         baptizedBy,
-        phone: $('#baptismPhone').value.trim()
+        phone: $('#baptismPhone').value.trim(),
+        submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
+        createdAt: new Date().toISOString()
       });
 
       e.target.reset();
@@ -1663,7 +1893,7 @@
 
   // Init
   bindEvents();
-  renderOverview();
+  applyAuthSession();
   if (state.firebaseUrl) {
     pullFromCloud(true);
     setInterval(() => {

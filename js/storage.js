@@ -318,6 +318,19 @@ function createSectionDays(secId, districts) {
   return daysDef.map((dayDef, i) => createEmptyDay(i + 1, dayDef, districts));
 }
 
+const DEFAULT_USERS = [
+  {
+    id: 'u_head_usher',
+    name: 'Kelvyn Honora',
+    email: 'kelvinhonorajunior@gmail.com',
+    phone: '0000000000',
+    password: 'admin123',
+    role: 'head_usher',
+    section: 'all',
+    lastActive: ''
+  }
+];
+
 function createDefaultState() {
   const districts = [...DEFAULT_DISTRICTS];
   const sessions = [...DEFAULT_SESSIONS];
@@ -328,8 +341,9 @@ function createDefaultState() {
   });
 
   return {
-    version: 4,
+    version: 5,
     firebaseUrl: DEFAULT_FIREBASE_URL,
+    users: [...DEFAULT_USERS],
     meta: {
       ministry: 'DEEPER CHRISTIAN LIFE MINISTRY',
       division: 'MAMPONG DIVISION — 2026 DECEMBER RETREAT',
@@ -370,6 +384,9 @@ function loadState() {
     if (!parsed.firebaseUrl) {
       parsed.firebaseUrl = DEFAULT_FIREBASE_URL;
     }
+    if (!Array.isArray(parsed.users) || !parsed.users.length) {
+      parsed.users = [...DEFAULT_USERS];
+    }
     return parsed;
   } catch (err) {
     console.error('Failed to load state:', err);
@@ -394,6 +411,17 @@ function mergeAppData(current, incoming) {
       if (d && !merged.districts.includes(d)) merged.districts.push(d);
     });
   }
+
+  if (!Array.isArray(merged.users)) merged.users = [...DEFAULT_USERS];
+  (incoming.users || []).forEach((incU) => {
+    if (!incU || !incU.email) return;
+    const idx = merged.users.findIndex((u) => u.email.toLowerCase() === incU.email.toLowerCase());
+    if (idx === -1) {
+      merged.users.push(incU);
+    } else if (incU.lastActive && (!merged.users[idx].lastActive || incU.lastActive > merged.users[idx].lastActive)) {
+      merged.users[idx].lastActive = incU.lastActive;
+    }
+  });
 
   SECTIONS.forEach((sec) => {
     const curDays = merged.sectionsData[sec.id] || [];
