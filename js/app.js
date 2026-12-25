@@ -1,11 +1,14 @@
 /**
- * Main Application Logic for DCLM Mampong Division Youth Retreat System
+ * Main Application Logic — 4 Sections (Youth, Campus, Children, Adult),
+ * Excel-Structured Headcounts, Results & Master Records, and Firebase REST Sync
  */
 (function () {
   let state = loadState();
+  let activeSection = 'youth';
   let activeRegDay = 0;
   let activeAttDay = 0;
   let activeObsDay = 0;
+  let activeResultsFilter = 'all'; // 'all' | 'youth' | 'campus' | 'children' | 'adult'
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -16,13 +19,6 @@
     t.classList.add('show');
     clearTimeout(t._timer);
     t._timer = setTimeout(() => t.classList.remove('show'), 2800);
-  }
-
-  function persist(msg) {
-    saveState(state);
-    const ind = $('#saveIndicator');
-    ind.textContent = 'Saved just now';
-    if (msg) showToast(msg);
   }
 
   function escapeHtml(str) {
@@ -42,136 +38,250 @@
     return `<ul>${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`;
   }
 
-  /* ---------------- Calculations ---------------- */
-  function getDayDistrictCounts(dayIndex) {
-    const day = state.days[dayIndex];
-    const result = {};
-    state.districts.forEach((d) => {
-      const m = (day.manualCounts && day.manualCounts[d]) || { boys: 0, girls: 0, nm: 0 };
-      result[d] = {
-        manualBoys: Number(m.boys) || 0,
-        manualGirls: Number(m.girls) || 0,
-        manualNm: Number(m.nm) || 0,
-        boys: Number(m.boys) || 0,
-        girls: Number(m.girls) || 0,
-        nm: Number(m.nm) || 0,
-        total: (Number(m.boys) || 0) + (Number(m.girls) || 0)
+  function getSectionLabel(secId) {
+    const s = SECTIONS.find((x) => x.id === secId);
+    return s ? s.label : secId;
+  }
+
+  function getSectionShort(secId) {
+    const s = SECTIONS.find((x) => x.id === secId);
+    return s ? s.short : secId;
+  }
+
+  /* ---------------- Cloud Sync (Firebase REST) ---------------- */
+  async function pushToCloud(silent = false) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url) return;
+    try {
+      const res = await fetch(`${url}/retreatData.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      $('#saveIndicator').textContent = 'Synced to Cloud';
+      if (!silent) showToast('Synced to shared cloud database');
+    } catch (err) {
+      console.error('Cloud push failed:', err);
+      if (!silent) showToast('Cloud sync failed (saved locally)');
+    }
+  }
+
+  async function pullFromCloud(silent = false) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url) {
+      if (!silent) showToast('Enter a Firebase URL in Cloud Sync & Merge first');
+      return;
+    }
+    try {
+      const res = await fetch(`${url}/retreatData.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const incoming = await res.json();
+      if (incoming && incoming.sectionsData) {
+        const { merged, addedParticipants } = mergeAppData(state, incoming);
+        merged.firebaseUrl = state.firebaseUrl;
+        state = merged;
+        saveState(state);
+        $('#saveIndicator').textContent = 'Pulled from Cloud';
+        if (!silent) showToast(`Synced! Merged ${addedParticipants} new participant(s)`);
+        refreshCurrentView();
+      } else if (!silent) {
+        showToast('Cloud database is empty — pushing your data now');
+        await pushToCloud(true);
+      }
+    } catch (err) {
+      console.error('Cloud pull failed:', err);
+      if (!silent) alert('Could not connect to Firebase URL: ' + err.message);
+    }
+  }
+
+  function persist(msg) {
+    saveState(state);
+    $('#saveIndicator').textContent = state.firebaseUrl ? 'Saving & syncing...' : 'Saved locally';
+    if (msg) showToast(msg);
+    if (state.firebaseUrl) {
+      clearTimeout(persist._cloudTimer);
+      persist._cloudTimer = setTimeout(() => pushToCloud(true), 800);
+    }
+  }
+
+  /* ---------------- Calculations (Excel Structure) ---------------- */
+  function computeDayHeadcounts(day) {
+    const h = day.headcounts || {};
+    const cats = ['members', 'visitors', 'workers', 'altarCall', 'waterBaptism'];
+    const res = {};
+    cats.forEach((c) => {
+      res[c] = {
+        manualMale: Number((h[c] && h[c].male) || 0),
+        manualFemale: Number((h[c] && h[c].female) || 0),
+        male: Number((h[c] && h[c].male) || 0),
+        female: Number((h[c] && h[c].female) || 0),
+        total: 0
       };
     });
 
     (day.participants || []).forEach((p) => {
-      if (!result[p.district]) {
-        result[p.district] = {
-          manualBoys: 0, manualGirls: 0, manualNm: 0,
-          boys: 0, girls: 0, nm: 0, total: 0
-        };
-      }
-      if (p.gender === 'boys') result[p.district].boys += 1;
-      if (p.gender === 'girls') result[p.district].girls += 1;
-      if (p.category === 'nm') result[p.district].nm += 1;
-      result[p.district].total = result[p.district].boys + result[p.district].girls;
+      const g = p.gender === 'female' ? 'female' : 'male';
+      if (p.role === 'member') res.members[g] += 1;
+      if (p.role === 'visitor') res.visitors[g] += 1;
+      if (p.role === 'worker') res.workers[g] += 1;
+      if (p.altarCall) res.altarCall[g] += 1;
+      if (p.waterBaptism) res.waterBaptism[g] += 1;
     });
 
-    return result;
-  }
-
-  function getOverallStats() {
-    const districtTotals = {};
-    state.districts.forEach((d) => {
-      districtTotals[d] = { boys: 0, girls: 0, nm: 0, total: 0 };
+    cats.forEach((c) => {
+      res[c].total = res[c].male + res[c].female;
     });
 
-    let totalBoys = 0;
-    let totalGirls = 0;
-    let totalNm = 0;
-    let totalVisitors = 0;
-    let highest = null;
-    let lowest = null;
-
-    state.days.forEach((day, idx) => {
-      totalVisitors += Number(day.visitors) || 0;
-      const counts = getDayDistrictCounts(idx);
-      Object.keys(counts).forEach((d) => {
-        if (!districtTotals[d]) districtTotals[d] = { boys: 0, girls: 0, nm: 0, total: 0 };
-        districtTotals[d].boys += counts[d].boys;
-        districtTotals[d].girls += counts[d].girls;
-        districtTotals[d].nm += counts[d].nm;
-        districtTotals[d].total += counts[d].total;
-
-        totalBoys += counts[d].boys;
-        totalGirls += counts[d].girls;
-        totalNm += counts[d].nm;
-      });
-
-      (day.attendance || []).forEach((s) => {
-        const b = s.boys === '' ? null : Number(s.boys);
-        const g = s.girls === '' ? null : Number(s.girls);
-        if (b !== null || g !== null) {
-          const boys = b || 0;
-          const girls = g || 0;
-          const total = boys + girls;
-          if (total > 0) {
-            const entry = {
-              dayNumber: day.dayNumber,
-              dateLabel: day.dateLabel,
-              title: s.title,
-              boys,
-              girls,
-              total
-            };
-            if (!highest || entry.total > highest.total) highest = entry;
-            if (!lowest || entry.total < lowest.total) lowest = entry;
-          }
-        }
-      });
-    });
-
-    return {
-      districtTotals,
-      totalBoys,
-      totalGirls,
-      totalNm,
-      totalRegistered: totalBoys + totalGirls,
-      totalVisitors,
-      highest,
-      lowest
+    // General Attendance = A (members) + B (visitors) + C (workers)
+    const genMale = res.members.male + res.visitors.male + res.workers.male;
+    const genFemale = res.members.female + res.visitors.female + res.workers.female;
+    res.general = {
+      male: genMale,
+      female: genFemale,
+      total: genMale + genFemale
     };
+
+    return res;
   }
 
-  /* ---------------- Navigation ---------------- */
+  function computeSection5DaySummary(secId) {
+    const days = state.sectionsData[secId] || [];
+    const daySummaries = days.map((d) => ({
+      dayNumber: d.dayNumber,
+      dayName: d.dayName || `DAY ${d.dayNumber}`,
+      dateLabel: d.dateLabel,
+      counts: computeDayHeadcounts(d)
+    }));
+
+    const totals = {
+      general: { male: 0, female: 0, total: 0 },
+      members: { male: 0, female: 0, total: 0 },
+      visitors: { male: 0, female: 0, total: 0 },
+      altarCall: { male: 0, female: 0, total: 0 },
+      waterBaptism: { male: 0, female: 0, total: 0 },
+      workers: { male: 0, female: 0, total: 0 }
+    };
+
+    daySummaries.forEach((ds) => {
+      Object.keys(totals).forEach((k) => {
+        totals[k].male += ds.counts[k].male;
+        totals[k].female += ds.counts[k].female;
+        totals[k].total += ds.counts[k].total;
+      });
+    });
+
+    return { daySummaries, totals };
+  }
+
+  function computeAllSectionsSummary() {
+    const bySection = {};
+    SECTIONS.forEach((s) => {
+      bySection[s.id] = computeSection5DaySummary(s.id);
+    });
+
+    const combinedDays = PROGRAMME_2026_DAYS.map((def, idx) => {
+      const counts = {
+        general: { male: 0, female: 0, total: 0 },
+        members: { male: 0, female: 0, total: 0 },
+        visitors: { male: 0, female: 0, total: 0 },
+        altarCall: { male: 0, female: 0, total: 0 },
+        waterBaptism: { male: 0, female: 0, total: 0 },
+        workers: { male: 0, female: 0, total: 0 }
+      };
+      SECTIONS.forEach((s) => {
+        const ds = bySection[s.id].daySummaries[idx];
+        if (!ds) return;
+        Object.keys(counts).forEach((k) => {
+          counts[k].male += ds.counts[k].male;
+          counts[k].female += ds.counts[k].female;
+          counts[k].total += ds.counts[k].total;
+        });
+      });
+      return {
+        dayNumber: idx + 1,
+        dayName: def.dayName,
+        dateLabel: def.dateLabel,
+        counts
+      };
+    });
+
+    const grandTotals = {
+      general: { male: 0, female: 0, total: 0 },
+      members: { male: 0, female: 0, total: 0 },
+      visitors: { male: 0, female: 0, total: 0 },
+      altarCall: { male: 0, female: 0, total: 0 },
+      waterBaptism: { male: 0, female: 0, total: 0 },
+      workers: { male: 0, female: 0, total: 0 }
+    };
+
+    combinedDays.forEach((cd) => {
+      Object.keys(grandTotals).forEach((k) => {
+        grandTotals[k].male += cd.counts[k].male;
+        grandTotals[k].female += cd.counts[k].female;
+        grandTotals[k].total += cd.counts[k].total;
+      });
+    });
+
+    return { bySection, combinedDays, grandTotals };
+  }
+
+  /* ---------------- Navigation & Pills ---------------- */
   const TAB_TITLES = {
     overview: 'Front Page & Overview',
     programme: '2026 December Retreat Programme Outline',
-    registration: 'Daily Participant Registration',
+    registration: 'Registration & Headcount (By Section)',
     attendance: 'Daily Session Attendance',
+    results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
     report: 'Official 5-Day Program Report',
-    sync: 'Share, Export & Merge Leader Records',
+    sync: 'Cloud Sync, Export & Merge',
     settings: 'Program Setup & Districts'
   };
 
-  function switchTab(tabName) {
-    $$('.nav-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
-    });
-    $$('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('active', panel.id === `tab-${tabName}`);
-    });
-    $('#topbarTitle').textContent = TAB_TITLES[tabName] || 'Retreat System';
-    $('#sidebar').classList.remove('open');
-
-    if (tabName === 'overview') renderOverview();
-    if (tabName === 'registration') renderRegistration();
-    if (tabName === 'attendance') renderAttendance();
-    if (tabName === 'observations') renderObservations();
-    if (tabName === 'report') renderReport();
-    if (tabName === 'settings') renderSettings();
+  function getActiveTab() {
+    const active = $('.nav-item.active');
+    return active ? active.dataset.tab : 'overview';
   }
 
-  function renderDayPills(containerId, activeIndex, onSelect) {
+  function refreshCurrentView() {
+    const tab = getActiveTab();
+    if (tab === 'overview') renderOverview();
+    if (tab === 'registration') renderRegistration();
+    if (tab === 'attendance') renderAttendance();
+    if (tab === 'results') renderResults();
+    if (tab === 'observations') renderObservations();
+    if (tab === 'report') renderReport();
+    if (tab === 'sync') renderSyncTab();
+    if (tab === 'settings') renderSettings();
+  }
+
+  function switchTab(tabName) {
+    $$('.nav-item').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
+    $$('.tab-panel').forEach((panel) => panel.classList.toggle('active', panel.id === `tab-${tabName}`));
+    $('#topbarTitle').textContent = TAB_TITLES[tabName] || 'Retreat System';
+    $('#sidebar').classList.remove('open');
+    refreshCurrentView();
+  }
+
+  function renderSectionPills(containerId, currentSec, onSelect) {
     const wrap = $(containerId);
     wrap.innerHTML = '';
-    state.days.forEach((d, idx) => {
+    SECTIONS.forEach((sec) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `section-pill ${sec.id === currentSec ? 'active' : ''}`;
+      btn.textContent = sec.label;
+      btn.addEventListener('click', () => onSelect(sec.id));
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderDayPills(containerId, secId, activeIndex, onSelect) {
+    const wrap = $(containerId);
+    wrap.innerHTML = '';
+    const days = state.sectionsData[secId] || [];
+    days.forEach((d, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `day-pill ${idx === activeIndex ? 'active' : ''}`;
@@ -192,70 +302,80 @@
     $('#sidebarOfficerRole').textContent = m.role;
     $('#topbarSubtitle').textContent = `${m.ministry} • ${m.division}`;
 
-    // Flyer
     const img = $('#flyerImage');
     const ph = $('#flyerPlaceholder');
     img.src = state.flyerDataUrl || 'assets/flyer.jpg';
     img.classList.remove('hidden');
     ph.classList.add('hidden');
 
-    const stats = getOverallStats();
-    $('#kpiTotalRegistered').textContent = stats.totalRegistered;
-    $('#kpiRegBreakdown').textContent = `${stats.totalBoys} Boys • ${stats.totalGirls} Girls • ${stats.totalNm} NM`;
-    $('#kpiTotalVisitors').textContent = stats.totalVisitors;
+    const all = computeAllSectionsSummary();
+    const gt = all.grandTotals;
 
-    if (stats.highest) {
-      $('#kpiHighestScore').textContent = stats.highest.total;
-      $('#kpiHighestLabel').textContent = `${stats.highest.title} (Day ${stats.highest.dayNumber}, ${stats.highest.dateLabel})`;
-    } else {
-      $('#kpiHighestScore').textContent = '—';
-      $('#kpiHighestLabel').textContent = 'No attendance recorded yet';
-    }
+    $('#launchCountYouth').textContent = `${all.bySection.youth.totals.general.total} Total`;
+    $('#launchCountCampus').textContent = `${all.bySection.campus.totals.general.total} Total`;
+    $('#launchCountChildren').textContent = `${all.bySection.children.totals.general.total} Total`;
+    $('#launchCountAdult').textContent = `${all.bySection.adult.totals.general.total} Total`;
 
-    if (stats.lowest) {
-      $('#kpiLowestScore').textContent = stats.lowest.total;
-      $('#kpiLowestLabel').textContent = `${stats.lowest.title} (Day ${stats.lowest.dayNumber}, ${stats.lowest.dateLabel})`;
-    } else {
-      $('#kpiLowestScore').textContent = '—';
-      $('#kpiLowestLabel').textContent = 'No attendance recorded yet';
-    }
+    $('#kpiTotalRegistered').textContent = gt.general.total;
+    $('#kpiRegBreakdown').textContent = `${gt.general.male} Male • ${gt.general.female} Female`;
+    $('#kpiTotalVisitors').textContent = gt.visitors.total;
+    $('#kpiVisitorsBreakdown').textContent = `${gt.visitors.male} Male • ${gt.visitors.female} Female`;
+    $('#kpiAltarCall').textContent = gt.altarCall.total;
+    $('#kpiAltarBreakdown').textContent = `${gt.altarCall.male} Male • ${gt.altarCall.female} Female`;
+    $('#kpiBaptism').textContent = gt.waterBaptism.total;
+    $('#kpiBaptismBreakdown').textContent = `${gt.waterBaptism.male} Male • ${gt.waterBaptism.female} Female`;
+
+    // District breakdown across all sections (named participants)
+    const distTotals = {};
+    state.districts.forEach((d) => (distTotals[d] = { male: 0, female: 0, total: 0 }));
+    let sumM = 0, sumF = 0;
+
+    SECTIONS.forEach((s) => {
+      (state.sectionsData[s.id] || []).forEach((day) => {
+        (day.participants || []).forEach((p) => {
+          if (!distTotals[p.district]) distTotals[p.district] = { male: 0, female: 0, total: 0 };
+          if (p.gender === 'female') {
+            distTotals[p.district].female += 1;
+            sumF += 1;
+          } else {
+            distTotals[p.district].male += 1;
+            sumM += 1;
+          }
+          distTotals[p.district].total += 1;
+        });
+      });
+    });
 
     const tbody = $('#overviewDistrictTable tbody');
-    const tfoot = $('#overviewDistrictTable tfoot');
-    tbody.innerHTML = '';
-    Object.keys(stats.districtTotals).forEach((dist) => {
-      const c = stats.districtTotals[dist];
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><strong>${escapeHtml(dist)}</strong></td>
-        <td>${c.boys}</td>
-        <td>${c.girls}</td>
-        <td>${c.nm}</td>
-        <td><strong>${c.total}</strong></td>
-      `;
-      tbody.appendChild(tr);
-    });
-    tfoot.innerHTML = `
+    tbody.innerHTML = Object.keys(distTotals)
+      .map(
+        (d) => `
       <tr>
-        <td>OVERALL TOTAL</td>
-        <td>${stats.totalBoys}</td>
-        <td>${stats.totalGirls}</td>
-        <td>${stats.totalNm}</td>
-        <td>${stats.totalRegistered}</td>
+        <td><strong>${escapeHtml(d)}</strong></td>
+        <td>${distTotals[d].male}</td>
+        <td>${distTotals[d].female}</td>
+        <td><strong>${distTotals[d].total}</strong></td>
+      </tr>`
+      )
+      .join('');
+    $('#overviewDistrictTable tfoot').innerHTML = `
+      <tr>
+        <td>NAMED PARTICIPANTS TOTAL</td>
+        <td>${sumM}</td>
+        <td>${sumF}</td>
+        <td>${sumM + sumF}</td>
       </tr>
     `;
   }
 
-  /* ---------------- Render: Registration ---------------- */
+  /* ---------------- Render: Registration & Headcount ---------------- */
   function populateDistrictSelects() {
     const sel = $('#partDistrict');
     const filter = $('#partDistrictFilter');
     const prevSel = sel.value;
     const prevFilter = filter.value;
 
-    sel.innerHTML = state.districts
-      .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
-      .join('');
+    sel.innerHTML = state.districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
     filter.innerHTML =
       '<option value="">All Districts</option>' +
       state.districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
@@ -265,75 +385,74 @@
   }
 
   function renderRegistration() {
-    renderDayPills('#regDayPills', activeRegDay, (idx) => {
+    renderSectionPills('#regSectionPills', activeSection, (secId) => {
+      activeSection = secId;
+      renderRegistration();
+    });
+    renderDayPills('#regDayPills', activeSection, activeRegDay, (idx) => {
       activeRegDay = idx;
       renderRegistration();
     });
     populateDistrictSelects();
 
-    const day = state.days[activeRegDay];
+    const day = state.sectionsData[activeSection][activeRegDay];
+    $$('.current-sec-text').forEach((el) => (el.textContent = getSectionShort(activeSection)));
     $$('.current-day-text').forEach((el) => (el.textContent = `Day ${day.dayNumber}`));
     $('#regDayDateInput').value = day.dateLabel || '';
-    $('#regVisitorsInput').value = day.visitors || 0;
 
-    renderDayDistrictTable();
+    renderDayHeadcountTable();
     renderParticipantsList();
   }
 
-  function renderDayDistrictTable() {
-    const day = state.days[activeRegDay];
-    const counts = getDayDistrictCounts(activeRegDay);
-    const tbody = $('#dayDistrictTable tbody');
-    const tfoot = $('#dayDistrictTable tfoot');
-    tbody.innerHTML = '';
+  function renderDayHeadcountTable() {
+    const day = state.sectionsData[activeSection][activeRegDay];
+    const hc = computeDayHeadcounts(day);
 
-    let sumBoys = 0;
-    let sumGirls = 0;
-    let sumNm = 0;
-    let sumTotal = 0;
+    const rows = [
+      { key: 'members', label: 'Members (A)' },
+      { key: 'visitors', label: 'Visitors / New Comers (B)' },
+      { key: 'workers', label: 'Workers / Leaders (C)' },
+      { key: 'altarCall', label: 'Altar Call' },
+      { key: 'waterBaptism', label: 'Water Baptism' }
+    ];
 
-    state.districts.forEach((dist) => {
-      const c = counts[dist];
-      sumBoys += c.boys;
-      sumGirls += c.girls;
-      sumNm += c.nm;
-      sumTotal += c.total;
-
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><strong>${escapeHtml(dist)}</strong></td>
-        <td><input type="number" min="0" class="table-num-input manual-count-input" data-dist="${escapeHtml(dist)}" data-field="boys" value="${c.manualBoys}" /></td>
-        <td><input type="number" min="0" class="table-num-input manual-count-input" data-dist="${escapeHtml(dist)}" data-field="girls" value="${c.manualGirls}" /></td>
-        <td><input type="number" min="0" class="table-num-input manual-count-input" data-dist="${escapeHtml(dist)}" data-field="nm" value="${c.manualNm}" /></td>
-        <td><strong>${c.total}</strong> <small style="color:var(--muted)">(${c.boys}B / ${c.girls}G)</small></td>
-      `;
-      tbody.appendChild(tr);
-    });
-
-    tfoot.innerHTML = `
+    const tbody = $('#dayHeadcountTable tbody');
+    tbody.innerHTML = rows
+      .map(
+        (r) => `
       <tr>
-        <td>DAY ${day.dayNumber} TOTAL</td>
-        <td>${sumBoys}</td>
-        <td>${sumGirls}</td>
-        <td>${sumNm}</td>
-        <td>${sumTotal}</td>
+        <td><strong>${r.label}</strong></td>
+        <td><input type="number" min="0" class="table-num-input hc-input" data-cat="${r.key}" data-field="male" value="${hc[r.key].manualMale}" /></td>
+        <td><input type="number" min="0" class="table-num-input hc-input" data-cat="${r.key}" data-field="female" value="${hc[r.key].manualFemale}" /></td>
+        <td><strong>${hc[r.key].total}</strong> <small style="color:var(--muted)">(${hc[r.key].male}M / ${hc[r.key].female}F)</small></td>
+      </tr>`
+      )
+      .join('');
+
+    $('#dayHeadcountTable tfoot').innerHTML = `
+      <tr>
+        <td>GENERAL ATTENDANCE (A+B+C)</td>
+        <td>${hc.general.male} M</td>
+        <td>${hc.general.female} F</td>
+        <td>${hc.general.total}</td>
       </tr>
     `;
 
-    $$('.manual-count-input').forEach((inp) => {
+    $$('.hc-input').forEach((inp) => {
       inp.addEventListener('change', (e) => {
-        const dist = e.target.dataset.dist;
+        const cat = e.target.dataset.cat;
         const field = e.target.dataset.field;
-        if (!day.manualCounts[dist]) day.manualCounts[dist] = { boys: 0, girls: 0, nm: 0 };
-        day.manualCounts[dist][field] = Math.max(0, parseInt(e.target.value || '0', 10));
+        if (!day.headcounts) day.headcounts = {};
+        if (!day.headcounts[cat]) day.headcounts[cat] = { male: 0, female: 0 };
+        day.headcounts[cat][field] = Math.max(0, parseInt(e.target.value || '0', 10));
         persist();
-        renderDayDistrictTable();
+        renderDayHeadcountTable();
       });
     });
   }
 
   function renderParticipantsList() {
-    const day = state.days[activeRegDay];
+    const day = state.sectionsData[activeSection][activeRegDay];
     const query = ($('#partSearchInput').value || '').trim().toLowerCase();
     const distFilter = $('#partDistrictFilter').value;
 
@@ -347,9 +466,15 @@
       return matchDist && matchQuery;
     });
 
+    const roleLabels = {
+      member: 'Member (A)',
+      visitor: 'Visitor/NC (B)',
+      worker: 'Worker/Leader (C)'
+    };
+
     const tbody = $('#participantsListTable tbody');
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted)">No named participants registered for Day ${day.dayNumber} yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted)">No named participants in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
       return;
     }
 
@@ -359,11 +484,12 @@
       <tr>
         <td>${i + 1}</td>
         <td><strong>${escapeHtml(p.name)}</strong></td>
-        <td>${p.gender === 'boys' ? 'Boy' : 'Girl'}</td>
+        <td>${p.gender === 'female' ? 'Female' : 'Male'}</td>
         <td>${escapeHtml(p.district)}</td>
-        <td>${p.category === 'nm' ? '<span class="badge badge-amber">NM</span>' : 'Member'}</td>
+        <td>${roleLabels[p.role] || 'Member (A)'}</td>
+        <td>${p.altarCall ? '<span class="badge badge-amber">Yes</span>' : '—'}</td>
+        <td>${p.waterBaptism ? '<span class="badge badge-blue">Yes</span>' : '—'}</td>
         <td>${escapeHtml(p.phone || '—')}</td>
-        <td>${escapeHtml(p.notes || '—')}</td>
         <td><button type="button" class="btn btn-danger-outline btn-xs delete-part-btn" data-id="${escapeHtml(p.id)}">Remove</button></td>
       </tr>`
       )
@@ -374,37 +500,40 @@
         const id = btn.dataset.id;
         day.participants = day.participants.filter((p) => p.id !== id);
         persist('Participant removed');
-        renderDayDistrictTable();
+        renderDayHeadcountTable();
         renderParticipantsList();
       });
     });
   }
 
-  /* ---------------- Render: Attendance ---------------- */
+  /* ---------------- Render: Daily Sessions Attendance ---------------- */
   function renderAttendance() {
-    renderDayPills('#attDayPills', activeAttDay, (idx) => {
+    renderSectionPills('#attSectionPills', activeSection, (secId) => {
+      activeSection = secId;
+      renderAttendance();
+    });
+    renderDayPills('#attDayPills', activeSection, activeAttDay, (idx) => {
       activeAttDay = idx;
       renderAttendance();
     });
 
-    const day = state.days[activeAttDay];
+    const day = state.sectionsData[activeSection][activeAttDay];
+    $('.current-att-sec-text').textContent = getSectionShort(activeSection);
     $('.current-att-day-text').textContent = `Day ${day.dayNumber}`;
     $('#attDayDateLabel').textContent = `Date: ${day.dateLabel || ''}`;
 
     const tbody = $('#attendanceTable tbody');
-    const tfoot = $('#attendanceTable tfoot');
     tbody.innerHTML = '';
-
     let maxTotal = 0;
     let maxTitle = '';
 
     day.attendance.forEach((sess, idx) => {
-      const b = sess.boys === '' ? 0 : Number(sess.boys);
-      const g = sess.girls === '' ? 0 : Number(sess.girls);
-      const hasVal = sess.boys !== '' || sess.girls !== '';
-      const total = hasVal ? b + g : '';
-      if (hasVal && b + g > maxTotal) {
-        maxTotal = b + g;
+      const m = sess.male === '' ? 0 : Number(sess.male);
+      const f = sess.female === '' ? 0 : Number(sess.female);
+      const hasVal = sess.male !== '' || sess.female !== '';
+      const total = hasVal ? m + f : '';
+      if (hasVal && m + f > maxTotal) {
+        maxTotal = m + f;
         maxTitle = sess.title;
       }
 
@@ -415,8 +544,8 @@
           <input type="text" class="input-sm att-title-input" data-idx="${idx}" value="${escapeHtml(sess.title)}" />
           ${sess.topic ? `<div style="font-size:0.76rem;color:var(--muted);margin-top:3px;">${escapeHtml(sess.topic)}</div>` : ''}
         </td>
-        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="boys" value="${sess.boys}" placeholder="—" /></td>
-        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="girls" value="${sess.girls}" placeholder="—" /></td>
+        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="male" value="${sess.male}" placeholder="—" /></td>
+        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="female" value="${sess.female}" placeholder="—" /></td>
         <td><strong>${total === '' ? '—' : total}</strong></td>
         <td><input type="text" class="input-sm att-preacher-input" data-idx="${idx}" value="${escapeHtml(sess.preacher || '')}" placeholder="Preacher name &amp; role" /></td>
         <td><button type="button" class="btn btn-danger-outline btn-xs del-sess-btn" data-idx="${idx}">Remove</button></td>
@@ -424,9 +553,9 @@
       tbody.appendChild(tr);
     });
 
-    tfoot.innerHTML = `
+    $('#attendanceTable tfoot').innerHTML = `
       <tr>
-        <td colspan="7">Day ${day.dayNumber} Peak Session: ${maxTitle ? `${escapeHtml(maxTitle)} (${maxTotal})` : 'No attendance entered yet'}</td>
+        <td colspan="7">${escapeHtml(getSectionLabel(activeSection))} — Day ${day.dayNumber} Peak Session: ${maxTitle ? `${escapeHtml(maxTitle)} (${maxTotal})` : 'No attendance entered yet'}</td>
       </tr>
     `;
 
@@ -443,38 +572,195 @@
 
     $$('.att-title-input').forEach((inp) => {
       inp.addEventListener('change', (e) => {
-        const idx = Number(e.target.dataset.idx);
-        day.attendance[idx].title = e.target.value.trim() || 'ACTIVITY';
+        day.attendance[Number(e.target.dataset.idx)].title = e.target.value.trim() || 'ACTIVITY';
         persist();
       });
     });
 
     $$('.att-preacher-input').forEach((inp) => {
       inp.addEventListener('change', (e) => {
-        const idx = Number(e.target.dataset.idx);
-        day.attendance[idx].preacher = e.target.value.trim();
+        day.attendance[Number(e.target.dataset.idx)].preacher = e.target.value.trim();
         persist();
       });
     });
 
     $$('.del-sess-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.idx);
-        day.attendance.splice(idx, 1);
+        day.attendance.splice(Number(btn.dataset.idx), 1);
         persist('Activity removed');
         renderAttendance();
       });
     });
   }
 
+  /* ---------------- Render: Results & Master Records ---------------- */
+  function buildExcelSummaryRows(daySummaries, totals) {
+    const bodyHtml = daySummaries
+      .map((ds) => {
+        const c = ds.counts;
+        return `
+        <tr>
+          <td>${escapeHtml(ds.dayName)}</td>
+          <td>${c.general.male}</td><td>${c.general.female}</td><td><strong>${c.general.total}</strong></td>
+          <td>${c.members.male}</td><td>${c.members.female}</td><td><strong>${c.members.total}</strong></td>
+          <td>${c.visitors.male}</td><td>${c.visitors.female}</td><td><strong>${c.visitors.total}</strong></td>
+          <td>${c.altarCall.male}</td><td>${c.altarCall.female}</td><td><strong>${c.altarCall.total}</strong></td>
+          <td>${c.waterBaptism.male}</td><td>${c.waterBaptism.female}</td><td><strong>${c.waterBaptism.total}</strong></td>
+          <td>${c.workers.male}</td><td>${c.workers.female}</td><td><strong>${c.workers.total}</strong></td>
+        </tr>`;
+      })
+      .join('');
+
+    const footHtml = `
+      <tr>
+        <td>TOTAL</td>
+        <td>${totals.general.male}</td><td>${totals.general.female}</td><td>${totals.general.total}</td>
+        <td>${totals.members.male}</td><td>${totals.members.female}</td><td>${totals.members.total}</td>
+        <td>${totals.visitors.male}</td><td>${totals.visitors.female}</td><td>${totals.visitors.total}</td>
+        <td>${totals.altarCall.male}</td><td>${totals.altarCall.female}</td><td>${totals.altarCall.total}</td>
+        <td>${totals.waterBaptism.male}</td><td>${totals.waterBaptism.female}</td><td>${totals.waterBaptism.total}</td>
+        <td>${totals.workers.male}</td><td>${totals.workers.female}</td><td>${totals.workers.total}</td>
+      </tr>`;
+
+    return { bodyHtml, footHtml };
+  }
+
+  function renderResults() {
+    // Filter pills: All Sections + 4 sections
+    const wrap = $('#resultsSectionPills');
+    wrap.innerHTML = '';
+    const options = [{ id: 'all', label: 'All Sections Combined' }, ...SECTIONS];
+    options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `section-pill ${opt.id === activeResultsFilter ? 'active' : ''}`;
+      btn.textContent = opt.label;
+      btn.addEventListener('click', () => {
+        activeResultsFilter = opt.id;
+        renderResults();
+      });
+      wrap.appendChild(btn);
+    });
+
+    const all = computeAllSectionsSummary();
+    let daySummaries, totals;
+    if (activeResultsFilter === 'all') {
+      $('#resultsTableHeading').textContent = '2026 DECEMBER RETREAT — ALL SECTIONS COMBINED (GRAND TOTAL)';
+      daySummaries = all.combinedDays;
+      totals = all.grandTotals;
+      $('#sectionSplitCard').classList.remove('hidden');
+    } else {
+      $('#resultsTableHeading').textContent = `2026 DECEMBER RETREAT — ${getSectionLabel(activeResultsFilter).toUpperCase()}`;
+      daySummaries = all.bySection[activeResultsFilter].daySummaries;
+      totals = all.bySection[activeResultsFilter].totals;
+      $('#sectionSplitCard').classList.add('hidden');
+    }
+
+    const { bodyHtml, footHtml } = buildExcelSummaryRows(daySummaries, totals);
+    $('#excelSummaryTable tbody').innerHTML = bodyHtml;
+    $('#excelSummaryTable tfoot').innerHTML = footHtml;
+
+    // Section-by-Section Split Table
+    const splitTbody = $('#sectionSplitTable tbody');
+    splitTbody.innerHTML = SECTIONS.map((s) => {
+      const t = all.bySection[s.id].totals;
+      return `
+        <tr>
+          <td><strong>${escapeHtml(s.label)}</strong></td>
+          <td>${t.general.male}M / ${t.general.female}F / <strong>${t.general.total}</strong></td>
+          <td>${t.members.total} (${t.members.male}M/${t.members.female}F)</td>
+          <td>${t.visitors.total} (${t.visitors.male}M/${t.visitors.female}F)</td>
+          <td>${t.workers.total} (${t.workers.male}M/${t.workers.female}F)</td>
+          <td>${t.altarCall.total} (${t.altarCall.male}M/${t.altarCall.female}F)</td>
+          <td>${t.waterBaptism.total} (${t.waterBaptism.male}M/${t.waterBaptism.female}F)</td>
+        </tr>`;
+    }).join('');
+
+    const gt = all.grandTotals;
+    $('#sectionSplitTable tfoot').innerHTML = `
+      <tr>
+        <td>ALL SECTIONS TOTAL</td>
+        <td>${gt.general.male}M / ${gt.general.female}F / ${gt.general.total}</td>
+        <td>${gt.members.total}</td>
+        <td>${gt.visitors.total}</td>
+        <td>${gt.workers.total}</td>
+        <td>${gt.altarCall.total}</td>
+        <td>${gt.waterBaptism.total}</td>
+      </tr>
+    `;
+
+    renderMasterParticipants();
+  }
+
+  function renderMasterParticipants() {
+    const query = ($('#resSearchInput').value || '').trim().toLowerCase();
+    const dayFilter = $('#resDayFilter').value;
+    const roleFilter = $('#resRoleFilter').value;
+
+    const targetSections = activeResultsFilter === 'all' ? SECTIONS.map((s) => s.id) : [activeResultsFilter];
+    const rows = [];
+
+    targetSections.forEach((secId) => {
+      (state.sectionsData[secId] || []).forEach((day) => {
+        if (dayFilter && String(day.dayNumber) !== dayFilter) return;
+        (day.participants || []).forEach((p) => {
+          if (roleFilter === 'member' && p.role !== 'member') return;
+          if (roleFilter === 'visitor' && p.role !== 'visitor') return;
+          if (roleFilter === 'worker' && p.role !== 'worker') return;
+          if (roleFilter === 'altar' && !p.altarCall) return;
+          if (roleFilter === 'baptism' && !p.waterBaptism) return;
+          if (
+            query &&
+            !p.name.toLowerCase().includes(query) &&
+            !p.district.toLowerCase().includes(query) &&
+            !(p.phone || '').toLowerCase().includes(query)
+          ) {
+            return;
+          }
+          rows.push({ secShort: getSectionShort(secId), dayNumber: day.dayNumber, p });
+        });
+      });
+    });
+
+    const roleLabels = { member: 'Member (A)', visitor: 'Visitor/NC (B)', worker: 'Worker/Leader (C)' };
+    const tbody = $('#masterParticipantsTable tbody');
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted)">No matching participant records found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map(
+        (r, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><span class="badge badge-blue">${escapeHtml(r.secShort)}</span></td>
+        <td>Day ${r.dayNumber}</td>
+        <td><strong>${escapeHtml(r.p.name)}</strong></td>
+        <td>${r.p.gender === 'female' ? 'Female' : 'Male'}</td>
+        <td>${escapeHtml(r.p.district)}</td>
+        <td>${roleLabels[r.p.role] || 'Member (A)'}</td>
+        <td>${r.p.altarCall ? 'Yes' : '—'}</td>
+        <td>${r.p.waterBaptism ? 'Yes' : '—'}</td>
+        <td>${escapeHtml(r.p.phone || '—')}</td>
+      </tr>`
+      )
+      .join('');
+  }
+
   /* ---------------- Render: Observations ---------------- */
   function renderObservations() {
-    renderDayPills('#obsDayPills', activeObsDay, (idx) => {
+    renderSectionPills('#obsSectionPills', activeSection, (secId) => {
+      activeSection = secId;
+      renderObservations();
+    });
+    renderDayPills('#obsDayPills', activeSection, activeObsDay, (idx) => {
       activeObsDay = idx;
       renderObservations();
     });
 
-    const day = state.days[activeObsDay];
+    const day = state.sectionsData[activeSection][activeObsDay];
+    $('.current-obs-sec-text').textContent = getSectionShort(activeSection);
     $('.current-obs-day-text').textContent = `Day ${day.dayNumber}`;
     $('#obsGoodInput').value = day.goodThings || '';
     $('#obsChallengesInput').value = day.challenges || '';
@@ -490,70 +776,52 @@
   /* ---------------- Render: 5-Day Report ---------------- */
   function renderReport() {
     const m = state.meta;
-    const stats = getOverallStats();
+    const all = computeAllSectionsSummary();
 
-    let daysHtml = '';
-    state.days.forEach((day, idx) => {
-      const counts = getDayDistrictCounts(idx);
-      let dBoys = 0, dGirls = 0, dNm = 0, dTotal = 0;
-
-      const regRows = state.districts
-        .map((dist) => {
-          const c = counts[dist];
-          dBoys += c.boys;
-          dGirls += c.girls;
-          dNm += c.nm;
-          dTotal += c.total;
-          return `<tr><td>${escapeHtml(dist)}</td><td>${c.boys}</td><td>${c.girls}</td><td>${c.nm}</td><td>${c.total}</td></tr>`;
-        })
-        .join('');
-
-      const attRows = day.attendance
-        .map((s, sIdx) => {
-          const hasVal = s.boys !== '' || s.girls !== '';
-          const b = s.boys === '' ? '' : Number(s.boys);
-          const g = s.girls === '' ? '' : Number(s.girls);
-          const tot = hasVal ? (Number(s.boys) || 0) + (Number(s.girls) || 0) : '';
-          return `<tr><td>${sIdx + 1}</td><td>${escapeHtml(s.title)}</td><td>${b}</td><td>${g}</td><td>${tot}</td></tr>`;
-        })
-        .join('');
-
-      const preachers = day.attendance
-        .filter((s) => s.preacher && s.preacher.trim())
-        .map((s) => `<li><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.preacher)}</li>`)
-        .join('');
-
-      daysHtml += `
-        <div class="rep-day-box">
-          <h3 class="rep-section-title">Day ${day.dayNumber} — Date: ${escapeHtml(day.dateLabel || '')}</h3>
-          <p><strong>Day ${day.dayNumber} Registration of Participants</strong></p>
-          <table class="rep-table">
-            <thead><tr><th>DISTRICT</th><th>BOYS</th><th>GIRLS</th><th>NM</th><th>TOTAL</th></tr></thead>
-            <tbody>${regRows}</tbody>
-            <tfoot><tr class="rep-total-row"><td>TOTAL</td><td>${dBoys}</td><td>${dGirls}</td><td>${dNm}</td><td>${dTotal}</td></tr></tfoot>
+    const buildSectionSummaryTable = (title, daySummaries, totals) => {
+      const { bodyHtml, footHtml } = buildExcelSummaryRows(daySummaries, totals);
+      return `
+        <h3 class="rep-section-title">${escapeHtml(title)}</h3>
+        <div class="table-responsive">
+          <table class="rep-table" style="font-size:0.74rem;text-align:center;">
+            <thead>
+              <tr>
+                <th rowspan="2">SUMMARY</th>
+                <th colspan="3">GENERAL (A+B+C)</th>
+                <th colspan="3">MEMBERS (A)</th>
+                <th colspan="3">VISITORS (B)</th>
+                <th colspan="3">ALTAR CALL</th>
+                <th colspan="3">BAPTISM</th>
+                <th colspan="3">WORKERS (C)</th>
+              </tr>
+              <tr>
+                <th>M</th><th>F</th><th>T</th>
+                <th>M</th><th>F</th><th>T</th>
+                <th>M</th><th>F</th><th>T</th>
+                <th>M</th><th>F</th><th>T</th>
+                <th>M</th><th>F</th><th>T</th>
+                <th>M</th><th>F</th><th>T</th>
+              </tr>
+            </thead>
+            <tbody>${bodyHtml}</tbody>
+            <tfoot>${footHtml}</tfoot>
           </table>
+        </div>`;
+    };
 
-          <p><strong>Number of Attendees (Within Each Activity)</strong></p>
-          <table class="rep-table">
-            <thead><tr><th>NO.</th><th>TITLE</th><th>BOYS</th><th>GIRLS</th><th>TOTAL</th></tr></thead>
-            <tbody>${attRows}</tbody>
-          </table>
+    let sectionsHtml = buildSectionSummaryTable(
+      'ALL SECTIONS COMBINED — GRAND SUMMARY',
+      all.combinedDays,
+      all.grandTotals
+    );
 
-          <p><strong>Visitors Recorded This Day:</strong> ${Number(day.visitors) || 0}</p>
-          ${preachers ? `<p><strong>Youth Section Preachers:</strong></p><ul>${preachers}</ul>` : ''}
-          ${day.goodThings ? `<p><strong>Good Things Observed:</strong></p>${linesToHtmlList(day.goodThings)}` : ''}
-          ${day.challenges ? `<p><strong>Challenges (Bad Things):</strong></p>${linesToHtmlList(day.challenges)}` : ''}
-        </div>
-      `;
+    SECTIONS.forEach((s) => {
+      sectionsHtml += buildSectionSummaryTable(
+        `${s.label.toUpperCase()} — 5-DAY SUMMARY`,
+        all.bySection[s.id].daySummaries,
+        all.bySection[s.id].totals
+      );
     });
-
-    const highestHtml = stats.highest
-      ? `On Day ${stats.highest.dayNumber} (${escapeHtml(stats.highest.dateLabel)}), during <strong>${escapeHtml(stats.highest.title)}</strong>: Total of <strong>${stats.highest.total}</strong> (${stats.highest.boys} boys and ${stats.highest.girls} girls).`
-      : 'No attendance records entered yet.';
-
-    const lowestHtml = stats.lowest
-      ? `On Day ${stats.lowest.dayNumber} (${escapeHtml(stats.lowest.dateLabel)}), during <strong>${escapeHtml(stats.lowest.title)}</strong>: Total of <strong>${stats.lowest.total}</strong> (${stats.lowest.boys} boys and ${stats.lowest.girls} girls).`
-      : 'No attendance records entered yet.';
 
     $('#reportDocument').innerHTML = `
       <div class="rep-header">
@@ -571,16 +839,7 @@
       <h3 class="rep-section-title">2. Introduction</h3>
       <p>${escapeHtml(m.intro)}</p>
 
-      ${daysHtml}
-
-      <h3 class="rep-section-title">Overall Total Number of Registered Attendees</h3>
-      <table class="rep-table">
-        <thead><tr><th>Boys</th><th>Girls</th><th>NM (New Members)</th><th>Visitors</th><th>Grand Total Registered</th></tr></thead>
-        <tbody><tr class="rep-total-row"><td>${stats.totalBoys}</td><td>${stats.totalGirls}</td><td>${stats.totalNm}</td><td>${stats.totalVisitors}</td><td>${stats.totalRegistered}</td></tr></tbody>
-      </table>
-
-      <p><strong>Overall Highest Attendance Score:</strong> ${highestHtml}</p>
-      <p><strong>Overall Lowest Attendance Score:</strong> ${lowestHtml}</p>
+      ${sectionsHtml}
 
       <h3 class="rep-section-title">Overall Achievements</h3>
       ${linesToHtmlList(state.overall.achievements)}
@@ -600,7 +859,11 @@
     `;
   }
 
-  /* ---------------- Render: Settings ---------------- */
+  /* ---------------- Render: Sync & Settings ---------------- */
+  function renderSyncTab() {
+    $('#firebaseUrlInput').value = state.firebaseUrl || '';
+  }
+
   function renderSettings() {
     const m = state.meta;
     $('#setMinistry').value = m.ministry;
@@ -612,7 +875,6 @@
     $('#setRole').value = m.role;
     $('#setIntro').value = m.intro;
     $('#setDistricts').value = state.districts.join('\n');
-    $('#setSessions').value = state.defaultSessions.join('\n');
   }
 
   /* ---------------- Exports ---------------- */
@@ -628,33 +890,82 @@
     URL.revokeObjectURL(url);
   }
 
+  function exportExcelSummaryCsv() {
+    const all = computeAllSectionsSummary();
+    const isAll = activeResultsFilter === 'all';
+    const title = isAll
+      ? '2026 DECEMBER RETREAT ALL SECTIONS COMBINED'
+      : `2026 DECEMBER RETREAT ${getSectionLabel(activeResultsFilter).toUpperCase()}`;
+    const daySummaries = isAll ? all.combinedDays : all.bySection[activeResultsFilter].daySummaries;
+    const totals = isAll ? all.grandTotals : all.bySection[activeResultsFilter].totals;
+
+    const lines = [
+      [title],
+      [],
+      ['', '', 'GENERAL ATTENDANCE(A+B+C)', '', '', 'MEMBERS(A)', '', '', 'VISITORS/NEW COMERS(B)', '', '', 'ALTAR CALL', '', '', 'WATER BAPTISM', '', '', 'WORKERS/LEADERS(C)', '', ''],
+      ['', 'SUMMARY', 'MALE', 'FEMALE', 'TOTAL', 'MALE', 'FEMALE', 'TOTAL', 'MALE', 'FEMALE', 'TOTAL', 'MALE', 'FEMALE', 'TOTAL', 'MALE', 'FEMALE', 'TOTAL', 'MALE', 'FEMALE', 'TOTAL']
+    ];
+
+    daySummaries.forEach((ds) => {
+      const c = ds.counts;
+      lines.push([
+        ds.dayName, '',
+        c.general.male, c.general.female, c.general.total,
+        c.members.male, c.members.female, c.members.total,
+        c.visitors.male, c.visitors.female, c.visitors.total,
+        c.altarCall.male, c.altarCall.female, c.altarCall.total,
+        c.waterBaptism.male, c.waterBaptism.female, c.waterBaptism.total,
+        c.workers.male, c.workers.female, c.workers.total
+      ]);
+    });
+
+    lines.push([
+      'TOTAL', '',
+      totals.general.male, totals.general.female, totals.general.total,
+      totals.members.male, totals.members.female, totals.members.total,
+      totals.visitors.male, totals.visitors.female, totals.visitors.total,
+      totals.altarCall.male, totals.altarCall.female, totals.altarCall.total,
+      totals.waterBaptism.male, totals.waterBaptism.female, totals.waterBaptism.total,
+      totals.workers.male, totals.workers.female, totals.workers.total
+    ]);
+
+    const csv = lines
+      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    downloadFile(`retreat-summary-${activeResultsFilter}.csv`, csv, 'text/csv;charset=utf-8;');
+    showToast('Excel Summary (.csv) downloaded');
+  }
+
   function exportJson() {
     const stamp = new Date().toISOString().slice(0, 10);
     downloadFile(`retreat-data-${stamp}.json`, JSON.stringify(state, null, 2), 'application/json');
     showToast('Data exported as JSON');
   }
 
-  function exportCsv() {
-    const rows = [['Day', 'Date', 'Full Name', 'Gender', 'District', 'Status', 'Phone', 'Notes']];
-    state.days.forEach((d) => {
-      (d.participants || []).forEach((p) => {
-        rows.push([
-          `Day ${d.dayNumber}`,
-          d.dateLabel,
-          p.name,
-          p.gender === 'boys' ? 'Boy' : 'Girl',
-          p.district,
-          p.category === 'nm' ? 'NM' : 'Member',
-          p.phone || '',
-          p.notes || ''
-        ]);
+  function exportAllParticipantsCsv() {
+    const rows = [['Section', 'Day', 'Date', 'Full Name', 'Gender', 'District', 'Category', 'Altar Call', 'Water Baptism', 'Phone', 'Notes']];
+    SECTIONS.forEach((sec) => {
+      (state.sectionsData[sec.id] || []).forEach((d) => {
+        (d.participants || []).forEach((p) => {
+          rows.push([
+            sec.label,
+            `Day ${d.dayNumber}`,
+            d.dateLabel,
+            p.name,
+            p.gender === 'female' ? 'Female' : 'Male',
+            p.district,
+            p.role,
+            p.altarCall ? 'Yes' : 'No',
+            p.waterBaptism ? 'Yes' : 'No',
+            p.phone || '',
+            p.notes || ''
+          ]);
+        });
       });
     });
-    const csv = rows
-      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    downloadFile('retreat-participants.csv', csv, 'text/csv;charset=utf-8;');
-    showToast('Participants exported as CSV');
+    const csv = rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    downloadFile('retreat-all-participants.csv', csv, 'text/csv;charset=utf-8;');
+    showToast('All participants exported as CSV');
   }
 
   function exportWordDoc() {
@@ -665,9 +976,9 @@
             xmlns="http://www.w3.org/TR/REC-html40">
       <head><meta charset="utf-8"><title>5-Day Program Report</title>
       <style>
-        body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; }
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10pt; }
         table { border-collapse: collapse; width: 100%; margin: 10px 0; }
-        th, td { border: 1px solid #888; padding: 5px 8px; text-align: left; }
+        th, td { border: 1px solid #888; padding: 4px 6px; text-align: center; }
         th { background: #e2e8f0; }
         h2, h3 { color: #1e3a8a; }
       </style>
@@ -680,21 +991,22 @@
 
   /* ---------------- Event Listeners ---------------- */
   function bindEvents() {
-    $$('.nav-item').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
+    $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    $$('[data-goto]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.goto)));
 
-    $$('[data-goto]').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+    $$('[data-launch-section]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeSection = btn.dataset.launchSection;
+        switchTab('registration');
+      });
     });
 
     $('#openSidebarBtn').addEventListener('click', () => $('#sidebar').classList.add('open'));
     $('#closeSidebarBtn').addEventListener('click', () => $('#sidebar').classList.remove('open'));
 
     $('#quickExportBtn').addEventListener('click', exportJson);
-    $('#quickReportBtn').addEventListener('click', () => switchTab('report'));
+    $('#quickSyncBtn').addEventListener('click', () => pullFromCloud(false));
 
-    // Flyer upload
     $('#flyerUploadInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -707,34 +1019,27 @@
       reader.readAsDataURL(file);
     });
 
-    // Registration day metadata
     $('#regDayDateInput').addEventListener('change', (e) => {
-      state.days[activeRegDay].dateLabel = e.target.value.trim();
+      state.sectionsData[activeSection][activeRegDay].dateLabel = e.target.value.trim();
       persist();
-      renderDayPills('#regDayPills', activeRegDay, (idx) => {
-        activeRegDay = idx;
-        renderRegistration();
-      });
+      renderRegistration();
     });
 
-    $('#regVisitorsInput').addEventListener('change', (e) => {
-      state.days[activeRegDay].visitors = Math.max(0, parseInt(e.target.value || '0', 10));
-      persist();
-    });
-
-    // Add participant
+    // Add participant -> auto-updates Headcount (Step B)
     $('#participantForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#partName').value.trim();
       if (!name) return;
 
-      const day = state.days[activeRegDay];
+      const day = state.sectionsData[activeSection][activeRegDay];
       day.participants.unshift({
         id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name,
         gender: $('#partGender').value,
         district: $('#partDistrict').value,
-        category: $('#partCategory').value,
+        role: $('#partRole').value,
+        altarCall: $('#partAltarCall').checked,
+        waterBaptism: $('#partWaterBaptism').checked,
         phone: $('#partPhone').value.trim(),
         notes: $('#partNotes').value.trim(),
         createdAt: new Date().toISOString()
@@ -743,39 +1048,52 @@
       $('#partName').value = '';
       $('#partPhone').value = '';
       $('#partNotes').value = '';
-      persist(`Added ${name} to Day ${day.dayNumber}`);
-      renderDayDistrictTable();
+      $('#partAltarCall').checked = false;
+      $('#partWaterBaptism').checked = false;
+
+      persist(`Added ${name} to ${getSectionShort(activeSection)} (Day ${day.dayNumber})`);
+      renderDayHeadcountTable();
       renderParticipantsList();
+
+      const hcCard = $('#headcountStageCard');
+      hcCard.style.boxShadow = '0 0 0 3px rgba(29, 78, 216, 0.35)';
+      setTimeout(() => (hcCard.style.boxShadow = ''), 900);
     });
 
     $('#partSearchInput').addEventListener('input', renderParticipantsList);
     $('#partDistrictFilter').addEventListener('change', renderParticipantsList);
 
-    // Attendance custom session
+    $('#resSearchInput').addEventListener('input', renderMasterParticipants);
+    $('#resDayFilter').addEventListener('change', renderMasterParticipants);
+    $('#resRoleFilter').addEventListener('change', renderMasterParticipants);
+    $('#exportExcelSummaryBtn').addEventListener('click', exportExcelSummaryCsv);
+    $('#printResultsBtn').addEventListener('click', () => window.print());
+
     $('#addCustomSessionBtn').addEventListener('click', () => {
       const title = prompt('Enter activity / session title:');
       if (!title || !title.trim()) return;
-      const day = state.days[activeAttDay];
+      const day = state.sectionsData[activeSection][activeAttDay];
       day.attendance.push({
         id: `d${day.dayNumber}_s_${Date.now()}`,
         title: title.trim().toUpperCase(),
-        boys: '',
-        girls: '',
+        topic: '',
+        male: '',
+        female: '',
         preacher: ''
       });
       persist('Activity added');
       renderAttendance();
     });
 
-    // Observations auto-save
     $('#obsGoodInput').addEventListener('change', (e) => {
-      state.days[activeObsDay].goodThings = e.target.value;
+      state.sectionsData[activeSection][activeObsDay].goodThings = e.target.value;
       persist();
     });
     $('#obsChallengesInput').addEventListener('change', (e) => {
-      state.days[activeObsDay].challenges = e.target.value;
+      state.sectionsData[activeSection][activeObsDay].challenges = e.target.value;
       persist();
     });
+
     ['overallAchievements', 'overallChallenges', 'overallConclusion', 'overallRecommendations', 'genObsYouth', 'genObsService'].forEach((id) => {
       const map = {
         overallAchievements: 'achievements',
@@ -791,13 +1109,27 @@
       });
     });
 
-    // Report actions
     $('#printReportBtn').addEventListener('click', () => window.print());
     $('#downloadWordBtn').addEventListener('click', exportWordDoc);
 
-    // Sync & Merge
+    // Cloud Sync & Merge
+    $('#saveFirebaseBtn').addEventListener('click', async () => {
+      const url = $('#firebaseUrlInput').value.trim().replace(/\/+$/, '');
+      if (!url) {
+        alert('Please enter your Firebase Realtime Database URL.');
+        return;
+      }
+      state.firebaseUrl = url;
+      saveState(state);
+      await pushToCloud(false);
+      const st = $('#cloudSyncStatus');
+      st.textContent = `Connected to ${url}`;
+      st.classList.remove('hidden');
+    });
+
+    $('#pullFirebaseBtn').addEventListener('click', () => pullFromCloud(false));
     $('#exportJsonBtn').addEventListener('click', exportJson);
-    $('#exportCsvBtn').addEventListener('click', exportCsv);
+    $('#exportCsvBtn').addEventListener('click', exportAllParticipantsCsv);
 
     $('#importMergeInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -810,7 +1142,7 @@
           state = merged;
           persist('Records merged successfully');
           const msg = $('#mergeStatusMsg');
-          msg.textContent = `Merge complete! Added ${addedParticipants} new participant(s) and updated empty day records.`;
+          msg.textContent = `Merge complete! Added ${addedParticipants} new participant(s).`;
           msg.classList.remove('hidden');
           renderOverview();
         } catch (err) {
@@ -824,7 +1156,7 @@
     $('#importReplaceInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      if (!confirm('This will replace all current records on this device with the imported backup. Continue?')) {
+      if (!confirm('Replace all current records on this device with the imported backup?')) {
         e.target.value = '';
         return;
       }
@@ -832,7 +1164,7 @@
       reader.onload = () => {
         try {
           const incoming = JSON.parse(reader.result);
-          if (!incoming || !Array.isArray(incoming.days)) throw new Error('Invalid backup file');
+          if (!incoming || !incoming.sectionsData) throw new Error('Invalid backup file');
           state = incoming;
           persist('Backup restored');
           renderOverview();
@@ -844,21 +1176,15 @@
       e.target.value = '';
     });
 
-    $('#load2025SampleBtn').addEventListener('click', () => {
-      if (!confirm('Load the 2025 December Retreat report data as a sample? This will replace current data on this device.')) return;
-      state = get2025SampleData();
-      persist('2025 sample report loaded');
-      switchTab('report');
-    });
-
     $('#resetAllDataBtn').addEventListener('click', () => {
       if (!confirm('Are you sure you want to clear all records and start fresh?')) return;
+      const fb = state.firebaseUrl;
       state = createDefaultState();
+      state.firebaseUrl = fb;
       persist('All data cleared');
       renderOverview();
     });
 
-    // Settings
     $('#saveSettingsBtn').addEventListener('click', () => {
       state.meta.ministry = $('#setMinistry').value.trim();
       state.meta.division = $('#setDivision').value.trim();
@@ -877,13 +1203,8 @@
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean);
-      const sess = $('#setSessions').value
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
       if (dists.length) state.districts = dists;
-      if (sess.length) state.defaultSessions = sess;
-      persist('Districts & sessions updated');
+      persist('Districts updated');
       populateDistrictSelects();
     });
   }
@@ -891,4 +1212,7 @@
   // Init
   bindEvents();
   renderOverview();
+  if (state.firebaseUrl) {
+    pullFromCloud(true);
+  }
 })();

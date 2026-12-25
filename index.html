@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DCLM Mampong Division — Youth Retreat Attendance &amp; Registration</title>
+  <title>DCLM Mampong Division — 2026 December Retreat System</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <img src="assets/logo.png" alt="DCLM Logo" class="brand-logo" />
         <div class="brand-text">
           <strong>Mampong Division</strong>
-          <span>Youth Retreat System</span>
+          <span>2026 December Retreat</span>
         </div>
         <button class="icon-btn mobile-close" id="closeSidebarBtn" aria-label="Close menu">&times;</button>
       </div>
@@ -30,11 +30,15 @@
         </button>
         <button class="nav-item" data-tab="registration">
           <span class="nav-icon">&#128221;</span>
-          <span>Registration</span>
+          <span>Registration &amp; Headcount</span>
         </button>
         <button class="nav-item" data-tab="attendance">
           <span class="nav-icon">&#128202;</span>
-          <span>Daily Attendance</span>
+          <span>Daily Sessions</span>
+        </button>
+        <button class="nav-item" data-tab="results">
+          <span class="nav-icon">&#128203;</span>
+          <span>Results &amp; All Records</span>
         </button>
         <button class="nav-item" data-tab="observations">
           <span class="nav-icon">&#128220;</span>
@@ -46,7 +50,7 @@
         </button>
         <button class="nav-item" data-tab="sync">
           <span class="nav-icon">&#128257;</span>
-          <span>Share &amp; Merge Data</span>
+          <span>Cloud Sync &amp; Merge</span>
         </button>
         <button class="nav-item" data-tab="settings">
           <span class="nav-icon">&#9881;&#65039;</span>
@@ -76,32 +80,44 @@
         </div>
         <div class="topbar-actions">
           <span class="save-indicator" id="saveIndicator">Saved locally</span>
-          <button class="btn btn-outline btn-sm" id="quickExportBtn" title="Export your data to share with other leaders">Export Data</button>
-          <button class="btn btn-primary btn-sm" id="quickReportBtn">View Report</button>
+          <button class="btn btn-outline btn-sm" id="quickSyncBtn" title="Sync with shared cloud database if configured">Sync</button>
+          <button class="btn btn-outline btn-sm" id="quickExportBtn">Export Data</button>
+          <button class="btn btn-primary btn-sm" data-goto="results">View Results</button>
         </div>
       </header>
 
-      <!-- Tab: Overview / Front Page -->
       <main class="content-wrap">
+        <!-- Tab: Overview / Front Page -->
         <section class="tab-panel active" id="tab-overview">
           <div class="hero-grid">
             <div class="card hero-info-card">
-              <div class="pill-tag">FIVE-DAY YOUTH PROGRAM</div>
+              <div class="pill-tag">FIVE-DAY RETREAT • ALL SECTIONS</div>
               <h2 id="heroProgramName">FRESH FOCUS ON JESUS OUR REDEEMER</h2>
               <p class="hero-meta">
-                <span><strong>Venue:</strong> <span id="heroVenue">Adiemmra</span></span>
+                <span><strong>Venue:</strong> <span id="heroVenue">Deeper Campground, Ash-Mampong Adiemmra</span></span>
                 <span><strong>Date:</strong> <span id="heroDates">24th – 28th December, 2026</span></span>
                 <span><strong>Officer:</strong> <span id="heroOfficer">Kelvyn Honora</span></span>
               </p>
               <p class="hero-desc">
-                Digital Attendance &amp; Registration Portal for the <strong>2026 December Retreat Programme (Youths)</strong>.
-                Register participants, record session attendance with allocated times, log daily observations &amp; preachers,
-                and compile the official 5-day report automatically.
+                Select your section below to enter participant details, headcounts, altar calls, water baptisms, and workers/leaders—or open <strong>Results &amp; All Records</strong> to see the combined totals across all 4 sections.
               </p>
-              <div class="hero-cta-row">
-                <button class="btn btn-primary" data-goto="registration">+ Register Participants</button>
-                <button class="btn btn-secondary" data-goto="attendance">Record Attendance</button>
-                <button class="btn btn-outline" data-goto="programme">View Program Outline</button>
+              <div class="section-launch-grid">
+                <button class="section-launch-btn" data-launch-section="youth">
+                  <strong>Youth Section</strong>
+                  <span id="launchCountYouth">0 Total</span>
+                </button>
+                <button class="section-launch-btn" data-launch-section="campus">
+                  <strong>Campus Section</strong>
+                  <span id="launchCountCampus">0 Total</span>
+                </button>
+                <button class="section-launch-btn" data-launch-section="children">
+                  <strong>Children's Section</strong>
+                  <span id="launchCountChildren">0 Total</span>
+                </button>
+                <button class="section-launch-btn" data-launch-section="adult">
+                  <strong>Adult Section</strong>
+                  <span id="launchCountAdult">0 Total</span>
+                </button>
               </div>
             </div>
 
@@ -118,51 +134,49 @@
                 <div class="flyer-placeholder hidden" id="flyerPlaceholder">
                   <div class="flyer-placeholder-icon">&#128444;&#65039;</div>
                   <p><strong>Program Flyer Area</strong></p>
-                  <p>Upload your retreat flyer image here.</p>
                 </div>
                 <img id="flyerImage" src="assets/flyer.jpg" alt="Retreat Program Flyer" class="flyer-img" />
               </div>
             </div>
           </div>
 
-          <!-- Live KPI Summary -->
+          <!-- Live Grand KPI Summary -->
           <div class="kpi-grid">
             <div class="kpi-card">
-              <span class="kpi-label">Total Registered</span>
+              <span class="kpi-label">General Attendance (A+B+C)</span>
               <strong class="kpi-value" id="kpiTotalRegistered">0</strong>
-              <span class="kpi-sub" id="kpiRegBreakdown">0 Boys • 0 Girls • 0 NM</span>
+              <span class="kpi-sub" id="kpiRegBreakdown">0 Male • 0 Female (All Sections)</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Total Visitors</span>
+              <span class="kpi-label">Visitors / New Comers (B)</span>
               <strong class="kpi-value" id="kpiTotalVisitors">0</strong>
-              <span class="kpi-sub">Across all 5 days</span>
+              <span class="kpi-sub" id="kpiVisitorsBreakdown">0 Male • 0 Female</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Highest Session</span>
-              <strong class="kpi-value" id="kpiHighestScore">—</strong>
-              <span class="kpi-sub" id="kpiHighestLabel">No attendance recorded yet</span>
+              <span class="kpi-label">Altar Call</span>
+              <strong class="kpi-value" id="kpiAltarCall">0</strong>
+              <span class="kpi-sub" id="kpiAltarBreakdown">0 Male • 0 Female</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Lowest Session</span>
-              <strong class="kpi-value" id="kpiLowestScore">—</strong>
-              <span class="kpi-sub" id="kpiLowestLabel">No attendance recorded yet</span>
+              <span class="kpi-label">Water Baptism</span>
+              <strong class="kpi-value" id="kpiBaptism">0</strong>
+              <span class="kpi-sub" id="kpiBaptismBreakdown">0 Male • 0 Female</span>
             </div>
           </div>
 
           <!-- District Breakdown Overview -->
           <div class="card">
             <div class="card-header-row">
-              <h3>Cumulative Registration by District (All 5 Days)</h3>
-              <button class="btn btn-outline btn-xs" data-goto="registration">Open Registration</button>
+              <h3>All Sections Combined — Summary by District</h3>
+              <button class="btn btn-outline btn-xs" data-goto="results">Open Full Results Table</button>
             </div>
             <div class="table-responsive">
               <table class="data-table" id="overviewDistrictTable">
                 <thead>
                   <tr>
                     <th>District</th>
-                    <th>Boys</th>
-                    <th>Girls</th>
-                    <th>NM (New Members)</th>
+                    <th>Male</th>
+                    <th>Female</th>
                     <th>Total</th>
                   </tr>
                 </thead>
@@ -248,31 +262,34 @@
           </div>
         </section>
 
-        <!-- Tab: Registration -->
+        <!-- Tab: Registration & Headcount -->
         <section class="tab-panel" id="tab-registration">
+          <!-- Section Switcher -->
+          <div class="section-bar card">
+            <span class="day-bar-label">1. Choose Section:</span>
+            <div class="section-pills" id="regSectionPills"></div>
+          </div>
+
+          <!-- Day Selector -->
           <div class="day-bar card">
             <div class="day-bar-left">
-              <span class="day-bar-label">Select Program Day:</span>
+              <span class="day-bar-label">2. Select Program Day:</span>
               <div class="day-pills" id="regDayPills"></div>
             </div>
             <div class="day-bar-right">
               <label class="inline-field">
                 <span>Date Label:</span>
-                <input type="text" id="regDayDateInput" class="input-sm" placeholder="e.g. 24th Dec" />
-              </label>
-              <label class="inline-field">
-                <span>Visitors Today:</span>
-                <input type="number" id="regVisitorsInput" class="input-sm input-num" min="0" value="0" />
+                <input type="text" id="regDayDateInput" class="input-sm" />
               </label>
             </div>
           </div>
 
           <div class="two-col-grid">
-            <!-- Individual Participant Form -->
+            <!-- Stage 1: Individual Participant Form -->
             <div class="card">
               <div class="card-header-row">
-                <h3>Register Participant (<span class="current-day-text">Day 1</span>)</h3>
-                <span class="badge badge-blue">Auto-tallies to District table</span>
+                <h3>Step A: Register Participant (<span class="current-sec-text">Youth</span> • <span class="current-day-text">Day 1</span>)</h3>
+                <span class="badge badge-blue">Auto-updates Headcount &amp; Results</span>
               </div>
               <form id="participantForm" class="form-stack">
                 <div class="form-row">
@@ -283,8 +300,8 @@
                   <div class="form-group">
                     <label for="partGender">Gender *</label>
                     <select id="partGender" required>
-                      <option value="boys">Boy</option>
-                      <option value="girls">Girl</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
                     </select>
                   </div>
                 </div>
@@ -294,12 +311,23 @@
                     <select id="partDistrict" required></select>
                   </div>
                   <div class="form-group">
-                    <label for="partCategory">Status *</label>
-                    <select id="partCategory" required>
-                      <option value="member">Member</option>
-                      <option value="nm">NM (New Member)</option>
+                    <label for="partRole">Category *</label>
+                    <select id="partRole" required>
+                      <option value="member">Member (A)</option>
+                      <option value="visitor">Visitor / New Comer (B)</option>
+                      <option value="worker">Worker / Leader (C)</option>
                     </select>
                   </div>
+                </div>
+                <div class="checkbox-row">
+                  <label class="check-pill">
+                    <input type="checkbox" id="partAltarCall" />
+                    <span>Altar Call</span>
+                  </label>
+                  <label class="check-pill">
+                    <input type="checkbox" id="partWaterBaptism" />
+                    <span>Water Baptism</span>
+                  </label>
                 </div>
                 <div class="form-row">
                   <div class="form-group">
@@ -308,36 +336,38 @@
                   </div>
                   <div class="form-group">
                     <label for="partNotes">Notes (Optional)</label>
-                    <input type="text" id="partNotes" placeholder="Age group / remarks" />
+                    <input type="text" id="partNotes" placeholder="Remarks" />
                   </div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">+ Add Participant</button>
+                <button type="submit" class="btn btn-primary btn-block">Submit Participant &rarr; Update Headcount</button>
               </form>
             </div>
 
-            <!-- Quick Summary / Direct Count Entry -->
-            <div class="card">
+            <!-- Stage 2: Headcount & Special Records (Excel Columns) -->
+            <div class="card" id="headcountStageCard">
               <div class="card-header-row">
-                <h3>District Registration Summary (<span class="current-day-text">Day 1</span>)</h3>
-                <span class="badge badge-amber" title="You can also type extra counts directly if some people weren't entered by name">Direct + Individual</span>
+                <h3>Step B: Headcount &amp; Special Records (<span class="current-sec-text">Youth</span> • <span class="current-day-text">Day 1</span>)</h3>
+                <span class="badge badge-amber">Excel Summary Structure</span>
               </div>
               <p class="helper-text">
-                Counts below combine <strong>named participants</strong> plus any <strong>manual/bulk counts</strong> you enter directly.
+                Shows totals from registered names + any direct headcounts you enter below. <strong>General Attendance (A+B+C)</strong> is auto-calculated.
               </p>
               <div class="table-responsive">
-                <table class="data-table compact" id="dayDistrictTable">
+                <table class="data-table compact" id="dayHeadcountTable">
                   <thead>
                     <tr>
-                      <th>District</th>
-                      <th>Boys (Manual)</th>
-                      <th>Girls (Manual)</th>
-                      <th>NM (Manual)</th>
-                      <th>Total (All)</th>
+                      <th>Category</th>
+                      <th>Male (Manual)</th>
+                      <th>Female (Manual)</th>
+                      <th>Total (Names + Manual)</th>
                     </tr>
                   </thead>
                   <tbody></tbody>
                   <tfoot></tfoot>
                 </table>
+              </div>
+              <div class="hero-cta-row" style="margin-top:12px;">
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="results">View Organized Results &rarr;</button>
               </div>
             </div>
           </div>
@@ -345,7 +375,7 @@
           <!-- Registered Participants List -->
           <div class="card">
             <div class="card-header-row">
-              <h3>Registered Participants List (<span class="current-day-text">Day 1</span>)</h3>
+              <h3>Registered Participants (<span class="current-sec-text">Youth</span> • <span class="current-day-text">Day 1</span>)</h3>
               <div class="filter-row">
                 <input type="search" id="partSearchInput" class="input-sm" placeholder="Search name or district..." />
                 <select id="partDistrictFilter" class="input-sm">
@@ -361,9 +391,10 @@
                     <th>Full Name</th>
                     <th>Gender</th>
                     <th>District</th>
-                    <th>Status</th>
+                    <th>Category</th>
+                    <th>Altar Call</th>
+                    <th>Baptism</th>
                     <th>Phone</th>
-                    <th>Notes</th>
                     <th>Action</th>
                   </tr>
                 </thead>
@@ -373,34 +404,36 @@
           </div>
         </section>
 
-        <!-- Tab: Daily Attendance -->
+        <!-- Tab: Daily Sessions Attendance -->
         <section class="tab-panel" id="tab-attendance">
+          <div class="section-bar card">
+            <span class="day-bar-label">Section:</span>
+            <div class="section-pills" id="attSectionPills"></div>
+          </div>
+
           <div class="day-bar card">
             <div class="day-bar-left">
               <span class="day-bar-label">Select Program Day:</span>
               <div class="day-pills" id="attDayPills"></div>
             </div>
             <div class="day-bar-right">
-              <span class="helper-text" id="attDayDateLabel">Date: 24th</span>
+              <span class="helper-text" id="attDayDateLabel">Date: Thu, Dec. 24</span>
             </div>
           </div>
 
           <div class="card">
             <div class="card-header-row">
-              <h3>Number of Attendees per Activity (<span class="current-att-day-text">Day 1</span>)</h3>
+              <h3>Session Attendance (<span class="current-att-sec-text">Youth</span> • <span class="current-att-day-text">Day 1</span>)</h3>
               <button class="btn btn-outline btn-xs" id="addCustomSessionBtn">+ Add Activity to Day</button>
             </div>
-            <p class="helper-text">
-              Enter Boys and Girls counts for each session. Totals and highest/lowest scores update automatically. Leave blank or 0 for sessions not held on a day (e.g. Day 5).
-            </p>
             <div class="table-responsive">
               <table class="data-table" id="attendanceTable">
                 <thead>
                   <tr>
                     <th>No.</th>
                     <th>Activity / Session Title</th>
-                    <th>Boys</th>
-                    <th>Girls</th>
+                    <th>Male</th>
+                    <th>Female</th>
                     <th>Total</th>
                     <th>Preacher / Minister (Optional)</th>
                     <th>Action</th>
@@ -413,8 +446,125 @@
           </div>
         </section>
 
+        <!-- Tab: Results & Master Records -->
+        <section class="tab-panel" id="tab-results">
+          <div class="section-bar card">
+            <span class="day-bar-label">View Records For:</span>
+            <div class="section-pills" id="resultsSectionPills"></div>
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="exportExcelSummaryBtn">Download Excel Summary (.csv)</button>
+              <button class="btn btn-primary btn-sm" id="printResultsBtn">Print Results</button>
+            </div>
+          </div>
+
+          <!-- Excel-Structured Summary Table -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3 id="resultsTableHeading">2026 DECEMBER RETREAT — ALL SECTIONS COMBINED</h3>
+              <span class="badge badge-blue">General Attendance = A + B + C</span>
+            </div>
+            <div class="table-responsive">
+              <table class="excel-table" id="excelSummaryTable">
+                <thead>
+                  <tr>
+                    <th rowspan="2">DAY / SUMMARY</th>
+                    <th colspan="3">GENERAL ATTENDANCE (A+B+C)</th>
+                    <th colspan="3">MEMBERS (A)</th>
+                    <th colspan="3">VISITORS / NEW COMERS (B)</th>
+                    <th colspan="3">ALTAR CALL</th>
+                    <th colspan="3">WATER BAPTISM</th>
+                    <th colspan="3">WORKERS / LEADERS (C)</th>
+                  </tr>
+                  <tr>
+                    <th>M</th><th>F</th><th>TOT</th>
+                    <th>M</th><th>F</th><th>TOT</th>
+                    <th>M</th><th>F</th><th>TOT</th>
+                    <th>M</th><th>F</th><th>TOT</th>
+                    <th>M</th><th>F</th><th>TOT</th>
+                    <th>M</th><th>F</th><th>TOT</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Section-by-Section Split Cards -->
+          <div class="card" id="sectionSplitCard">
+            <h3>Breakdown by Section (Youth, Campus, Children, Adult)</h3>
+            <div class="table-responsive">
+              <table class="data-table" id="sectionSplitTable">
+                <thead>
+                  <tr>
+                    <th>Section</th>
+                    <th>General Att. (M / F / Tot)</th>
+                    <th>Members (A)</th>
+                    <th>Visitors/NC (B)</th>
+                    <th>Workers/Leaders (C)</th>
+                    <th>Altar Call</th>
+                    <th>Water Baptism</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Organized Master Participants Directory -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3>Organized Participant Records</h3>
+              <div class="filter-row">
+                <input type="search" id="resSearchInput" class="input-sm" placeholder="Search name, district..." />
+                <select id="resDayFilter" class="input-sm">
+                  <option value="">All Days</option>
+                  <option value="1">Day 1 (Thu Dec 24)</option>
+                  <option value="2">Day 2 (Fri Dec 25)</option>
+                  <option value="3">Day 3 (Sat Dec 26)</option>
+                  <option value="4">Day 4 (Sun Dec 27)</option>
+                  <option value="5">Day 5 (Mon Dec 28)</option>
+                </select>
+                <select id="resRoleFilter" class="input-sm">
+                  <option value="">All Categories</option>
+                  <option value="member">Members (A)</option>
+                  <option value="visitor">Visitors/NC (B)</option>
+                  <option value="worker">Workers/Leaders (C)</option>
+                  <option value="altar">Altar Call Only</option>
+                  <option value="baptism">Water Baptism Only</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="masterParticipantsTable">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Section</th>
+                    <th>Day</th>
+                    <th>Full Name</th>
+                    <th>Gender</th>
+                    <th>District</th>
+                    <th>Category</th>
+                    <th>Altar Call</th>
+                    <th>Baptism</th>
+                    <th>Phone</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- Tab: Notes & Preachers -->
         <section class="tab-panel" id="tab-observations">
+          <div class="section-bar card">
+            <span class="day-bar-label">Section:</span>
+            <div class="section-pills" id="obsSectionPills"></div>
+          </div>
+
           <div class="day-bar card">
             <div class="day-bar-left">
               <span class="day-bar-label">Select Program Day:</span>
@@ -424,15 +574,15 @@
 
           <div class="two-col-grid">
             <div class="card">
-              <h3>Daily Observations (<span class="current-obs-day-text">Day 1</span>)</h3>
+              <h3>Daily Observations (<span class="current-obs-sec-text">Youth</span> • <span class="current-obs-day-text">Day 1</span>)</h3>
               <div class="form-stack">
                 <div class="form-group">
                   <label for="obsGoodInput">Good Things Observed (one per line)</label>
-                  <textarea id="obsGoodInput" rows="4" placeholder="e.g.&#10;High turnout on the first day&#10;Participants were cooperative during registration"></textarea>
+                  <textarea id="obsGoodInput" rows="4"></textarea>
                 </div>
                 <div class="form-group">
                   <label for="obsChallengesInput">Challenges / Bad Things Observed (one per line)</label>
-                  <textarea id="obsChallengesInput" rows="4" placeholder="e.g.&#10;Some participants arrived late&#10;Long queues during registration"></textarea>
+                  <textarea id="obsChallengesInput" rows="4"></textarea>
                 </div>
               </div>
             </div>
@@ -465,11 +615,11 @@
             <div class="two-col-grid">
               <div class="form-group">
                 <label for="genObsYouth">General Youth &amp; Auxiliary Performance</label>
-                <textarea id="genObsYouth" rows="4" placeholder="Notes on choristers, teachers, innovative measures, etc."></textarea>
+                <textarea id="genObsYouth" rows="4"></textarea>
               </div>
               <div class="form-group">
                 <label for="genObsService">Service / Food &amp; Security Observations</label>
-                <textarea id="genObsService" rows="4" placeholder="Notes on food/porridge administration, timing, security positioning, etc."></textarea>
+                <textarea id="genObsService" rows="4"></textarea>
               </div>
             </div>
           </div>
@@ -480,7 +630,7 @@
           <div class="report-toolbar card no-print">
             <div>
               <h3>Official 5-Day Program Report</h3>
-              <p class="helper-text">Auto-compiled from all daily registrations, attendance records, preachers, and observations.</p>
+              <p class="helper-text">Includes All Sections Excel Summary + Section-by-Section breakdown.</p>
             </div>
             <div class="toolbar-btns">
               <button class="btn btn-outline" id="downloadWordBtn">Download Word (.doc)</button>
@@ -491,26 +641,38 @@
           <article class="report-document card" id="reportDocument"></article>
         </section>
 
-        <!-- Tab: Share & Merge Data -->
+        <!-- Tab: Cloud Sync & Merge Data -->
         <section class="tab-panel" id="tab-sync">
+          <div class="card">
+            <h3>Live Cloud Sync (Shared Across All Leaders &amp; Sections)</h3>
+            <p class="helper-text">
+              To have all 4 sections (Youth, Campus, Children, Adult) submit into <strong>one shared database</strong> automatically:
+              create a free Firebase Realtime Database at <strong>console.firebase.google.com</strong> (in Test Mode) and paste the Database URL below (e.g. <code>https://your-project-default-rtdb.firebaseio.com</code>).
+            </p>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="firebaseUrlInput">Firebase Realtime Database URL</label>
+                <input type="text" id="firebaseUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+              </div>
+              <div class="form-group" style="justify-content:flex-end;display:flex;flex-direction:row;align-items:flex-end;gap:8px;">
+                <button class="btn btn-primary" id="saveFirebaseBtn">Connect &amp; Push to Cloud</button>
+                <button class="btn btn-secondary" id="pullFirebaseBtn">Pull Latest from Cloud</button>
+              </div>
+            </div>
+            <div id="cloudSyncStatus" class="status-banner hidden"></div>
+          </div>
+
           <div class="two-col-grid">
             <div class="card">
-              <h3>1. Export Your Records (For Leaders)</h3>
-              <p class="helper-text">
-                Entered records on your phone or laptop? Download your data file and send it via WhatsApp or email to the Attendance &amp; Registration Officer.
-              </p>
+              <h3>1. Export Records (.json / .csv)</h3>
               <div class="form-stack">
-                <button class="btn btn-primary" id="exportJsonBtn">Download My Data (.json)</button>
-                <button class="btn btn-outline" id="exportCsvBtn">Download Participants List (.csv / Excel)</button>
+                <button class="btn btn-primary" id="exportJsonBtn">Download Full Data (.json)</button>
+                <button class="btn btn-outline" id="exportCsvBtn">Download All Participants (.csv)</button>
               </div>
             </div>
 
             <div class="card">
-              <h3>2. Import &amp; Merge Leader Files (For Officer)</h3>
-              <p class="helper-text">
-                Combine records from multiple leaders into one master report.
-                <strong>Smart Merge</strong> adds new participants without deleting your existing records.
-              </p>
+              <h3>2. Import &amp; Merge Leader Files</h3>
               <div class="form-stack">
                 <label class="btn btn-secondary upload-label" for="importMergeInput">
                   Import &amp; Merge Leader File (.json)
@@ -527,14 +689,8 @@
           </div>
 
           <div class="card">
-            <h3>Sample Data &amp; Reset</h3>
-            <p class="helper-text">
-              Want to preview how a complete report looks using your 2025 retreat figures, or clear everything to start fresh for this year?
-            </p>
-            <div class="hero-cta-row">
-              <button class="btn btn-outline" id="load2025SampleBtn">Load 2025 Report as Sample</button>
-              <button class="btn btn-danger-outline" id="resetAllDataBtn">Clear All Data (Start Fresh)</button>
-            </div>
+            <h3>Reset Data</h3>
+            <button class="btn btn-danger-outline" id="resetAllDataBtn">Clear All Data (Start Fresh)</button>
           </div>
         </section>
 
@@ -585,17 +741,13 @@
             </div>
 
             <div class="card">
-              <h3>Manage Districts &amp; Default Sessions</h3>
+              <h3>Manage Districts</h3>
               <div class="form-stack">
                 <div class="form-group">
                   <label for="setDistricts">Districts (one per line)</label>
-                  <textarea id="setDistricts" rows="7"></textarea>
+                  <textarea id="setDistricts" rows="10"></textarea>
                 </div>
-                <div class="form-group">
-                  <label for="setSessions">Default Daily Activities / Sessions (one per line)</label>
-                  <textarea id="setSessions" rows="7"></textarea>
-                </div>
-                <button class="btn btn-secondary" id="saveListsBtn">Update Districts &amp; Sessions</button>
+                <button class="btn btn-secondary" id="saveListsBtn">Update Districts</button>
               </div>
             </div>
           </div>
