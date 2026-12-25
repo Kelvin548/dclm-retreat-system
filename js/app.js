@@ -263,7 +263,7 @@
     attendance: 'Daily Session Attendance',
     results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
-    report: 'Official 5-Day Program Report',
+    report: 'Daily & 5-Day Official Reports',
     sync: 'Cloud Sync, Export & Merge',
     settings: 'Program Setup & Districts'
   };
@@ -1003,10 +1003,98 @@
     $('#genObsService').value = state.overall.genObsService || '';
   }
 
-  /* ---------------- Render: 5-Day Report ---------------- */
+  /* ---------------- Render: Daily & 5-Day Reports ---------------- */
   function renderReport() {
     const m = state.meta;
+    const scope = ($('#reportScopeSelect') && $('#reportScopeSelect').value) || 'all';
     const all = computeAllSectionsSummary();
+
+    if (scope !== 'all') {
+      const dayIdx = Number(scope) - 1;
+      const dayDef = PROGRAMME_2026_DAYS[dayIdx];
+      const dayName = dayDef ? dayDef.dayName : `DAY ${scope}`;
+      const dateLabel = dayDef ? dayDef.dateLabel : '';
+
+      let secRows = '';
+      let totGenM = 0, totGenF = 0, totMem = 0, totVis = 0, totWork = 0, totAlt = 0, totBap = 0;
+
+      SECTIONS.forEach((s) => {
+        const ds = all.bySection[s.id].daySummaries[dayIdx];
+        const c = ds.counts;
+        totGenM += c.general.male; totGenF += c.general.female;
+        totMem += c.members.total; totVis += c.visitors.total; totWork += c.workers.total;
+        totAlt += c.altarCall.total; totBap += c.waterBaptism.total;
+        secRows += `
+          <tr>
+            <td><strong>${escapeHtml(s.label)}</strong></td>
+            <td>${c.general.male}M / ${c.general.female}F / <strong>${c.general.total}</strong></td>
+            <td>${c.members.total} (${c.members.male}M/${c.members.female}F)</td>
+            <td>${c.visitors.total} (${c.visitors.male}M/${c.visitors.female}F)</td>
+            <td>${c.workers.total} (${c.workers.male}M/${c.workers.female}F)</td>
+            <td>${c.altarCall.total} (${c.altarCall.male}M/${c.altarCall.female}F)</td>
+            <td>${c.waterBaptism.total} (${c.waterBaptism.male}M/${c.waterBaptism.female}F)</td>
+          </tr>`;
+      });
+
+      const daySessions = [];
+      SECTIONS.forEach((s) => {
+        const d = state.sectionsData[s.id][dayIdx];
+        (d.attendance || []).forEach((sess) => {
+          const mC = sess.male === '' ? 0 : Number(sess.male);
+          const fC = sess.female === '' ? 0 : Number(sess.female);
+          if (mC + fC > 0 || (sess.preacher && sess.preacher.trim())) {
+            daySessions.push({
+              sec: s.short,
+              title: sess.title,
+              preacher: sess.preacher || '—',
+              male: mC,
+              female: fC,
+              total: mC + fC
+            });
+          }
+        });
+      });
+
+      const sessRows = daySessions.length
+        ? daySessions.map((x) => `<tr><td>${escapeHtml(x.sec)}</td><td>${escapeHtml(x.title)}</td><td>${escapeHtml(x.preacher)}</td><td>${x.male}</td><td>${x.female}</td><td><strong>${x.total}</strong></td></tr>`).join('')
+        : '<tr><td colspan="6">No session headcounts recorded for this day yet.</td></tr>';
+
+      let obsHtml = '';
+      SECTIONS.forEach((s) => {
+        const d = state.sectionsData[s.id][dayIdx];
+        if (d.goodThings || d.challenges) {
+          obsHtml += `<p><strong>${escapeHtml(s.label)}:</strong></p>`;
+          if (d.goodThings) obsHtml += `<p><em>Good Things:</em></p>${linesToHtmlList(d.goodThings)}`;
+          if (d.challenges) obsHtml += `<p><em>Challenges:</em></p>${linesToHtmlList(d.challenges)}`;
+        }
+      });
+
+      $('#reportDocument').innerHTML = `
+        <div class="rep-header">
+          <h2>${escapeHtml(m.ministry)}</h2>
+          <h3>${escapeHtml(m.division)} — DAY ${scope} DAILY REPORT (${escapeHtml(dayName)})</h3>
+        </div>
+        <div class="rep-meta-grid">
+          <div><strong>Program:</strong> ${escapeHtml(m.programName)}</div>
+          <div><strong>Venue:</strong> ${escapeHtml(m.venue)}</div>
+          <div><strong>Date:</strong> ${escapeHtml(dateLabel)} (${escapeHtml(dayName)})</div>
+          <div><strong>Prepared by:</strong> ${escapeHtml(m.officer)} (${escapeHtml(m.role)})</div>
+        </div>
+        <h3 class="rep-section-title">Day ${scope} Headcount Summary (All Sections)</h3>
+        <table class="rep-table" style="font-size:0.82rem;">
+          <thead><tr><th>Section</th><th>General Att.</th><th>Members</th><th>Visitors/NC</th><th>Workers/Leaders</th><th>Altar Call</th><th>Water Baptism</th></tr></thead>
+          <tbody>${secRows}</tbody>
+          <tfoot><tr class="rep-total-row"><td>DAY ${scope} TOTAL</td><td>${totGenM}M / ${totGenF}F / ${totGenM + totGenF}</td><td>${totMem}</td><td>${totVis}</td><td>${totWork}</td><td>${totAlt}</td><td>${totBap}</td></tr></tfoot>
+        </table>
+        <h3 class="rep-section-title">Day ${scope} Session Headcounts &amp; Preachers</h3>
+        <table class="rep-table" style="font-size:0.82rem;">
+          <thead><tr><th>Section</th><th>Period / Session</th><th>Preacher</th><th>Male</th><th>Female</th><th>Total</th></tr></thead>
+          <tbody>${sessRows}</tbody>
+        </table>
+        ${obsHtml ? `<h3 class="rep-section-title">Day ${scope} Observations</h3>${obsHtml}` : ''}
+      `;
+      return;
+    }
 
     const buildSectionSummaryTable = (title, daySummaries, totals) => {
       const { bodyHtml, footHtml } = buildExcelSummaryRows(daySummaries, totals);
@@ -1225,11 +1313,13 @@
 
   function exportWordDoc() {
     renderReport();
+    const scope = ($('#reportScopeSelect') && $('#reportScopeSelect').value) || 'all';
+    const fileLabel = scope === 'all' ? '5-Day-Program-Report.doc' : `Day-${scope}-Daily-Report.doc`;
     const html = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office"
             xmlns:w="urn:schemas-microsoft-com:office:word"
             xmlns="http://www.w3.org/TR/REC-html40">
-      <head><meta charset="utf-8"><title>5-Day Program Report</title>
+      <head><meta charset="utf-8"><title>Program Report</title>
       <style>
         body { font-family: Calibri, Arial, sans-serif; font-size: 10pt; }
         table { border-collapse: collapse; width: 100%; margin: 10px 0; }
@@ -1240,8 +1330,8 @@
       </head>
       <body>${$('#reportDocument').innerHTML}</body>
       </html>`;
-    downloadFile('5-Day-Program-Report.doc', html, 'application/msword');
-    showToast('Word report downloaded');
+    downloadFile(fileLabel, html, 'application/msword');
+    showToast(`${fileLabel} downloaded`);
   }
 
   /* ---------------- Event Listeners ---------------- */
@@ -1388,6 +1478,7 @@
 
     $('#printReportBtn').addEventListener('click', () => window.print());
     $('#downloadWordBtn').addEventListener('click', exportWordDoc);
+    $('#reportScopeSelect').addEventListener('change', renderReport);
 
     // Cloud Sync & Merge
     $('#saveFirebaseBtn').addEventListener('click', async () => {
