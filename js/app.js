@@ -195,14 +195,9 @@
     // Flyer
     const img = $('#flyerImage');
     const ph = $('#flyerPlaceholder');
-    if (state.flyerDataUrl) {
-      img.src = state.flyerDataUrl;
-      img.classList.remove('hidden');
-      ph.classList.add('hidden');
-    } else {
-      img.classList.add('hidden');
-      ph.classList.remove('hidden');
-    }
+    img.src = state.flyerDataUrl || 'assets/flyer.jpg';
+    img.classList.remove('hidden');
+    ph.classList.add('hidden');
 
     const stats = getOverallStats();
     $('#kpiTotalRegistered').textContent = stats.totalRegistered;
