@@ -55,16 +55,36 @@
   }
 
   /* ---------------- Cloud Sync (Firebase REST) ---------------- */
+  const dirtySessionFields = new Set();
+  let isCloudPushing = false;
+  let pendingPushTimer = null;
+
+  function markSessionDirty(secId, dayIdx, sess, field) {
+    dirtySessionFields.add(`${secId}|${dayIdx}|${sess.id || sess.title}|${field}`);
+  }
+
+  function isUserEditingField() {
+    const activeEl = document.activeElement;
+    return Boolean(
+      activeEl &&
+        activeEl.closest &&
+        activeEl.closest('.content-wrap') &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)
+    );
+  }
+
   async function pushToCloud(silent = false) {
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) return;
+    isCloudPushing = true;
+    const pushedKeys = new Set(dirtySessionFields);
     try {
       // Pull & merge latest cloud data first so simultaneous leaders never overwrite each other
       const getRes = await fetch(`${url}/retreatData.json`);
       if (getRes.ok) {
         const remote = await getRes.json();
         if (remote && remote.sectionsData) {
-          const { merged } = mergeAppData(state, remote, false);
+          const { merged } = mergeAppData(state, remote, false, dirtySessionFields);
           merged.firebaseUrl = state.firebaseUrl;
           state = merged;
           saveState(state);
@@ -77,11 +97,15 @@
         body: JSON.stringify(state)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      pushedKeys.forEach((k) => dirtySessionFields.delete(k));
       if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
       if (!silent) showToast('Synced to shared cloud database');
     } catch (err) {
       console.error('Cloud push failed:', err);
-      if (!silent) showToast('Cloud sync failed (saved locally)');
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Sync error (saved locally)';
+      showToast('Cloud sync error — changes kept locally');
+    } finally {
+      isCloudPushing = false;
     }
   }
 
@@ -91,25 +115,20 @@
       if (!silent) showToast('Enter a Firebase URL in Cloud Sync & Merge first');
       return;
     }
+    if (silent && (isCloudPushing || pendingPushTimer)) return;
     try {
       const res = await fetch(`${url}/retreatData.json`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const incoming = await res.json();
       if (incoming && incoming.sectionsData) {
-        const { merged, addedParticipants } = mergeAppData(state, incoming, true);
+        const { merged, addedParticipants } = mergeAppData(state, incoming, true, dirtySessionFields);
         merged.firebaseUrl = state.firebaseUrl;
         state = merged;
         saveState(state);
         if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Pulled from Cloud';
         if (!silent) showToast(`Synced! Merged ${addedParticipants} new participant(s)`);
         // Never wipe/re-render inputs while the user is actively typing in a field
-        const activeEl = document.activeElement;
-        const isTyping =
-          activeEl &&
-          activeEl.closest &&
-          activeEl.closest('.content-wrap') &&
-          ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
-        if (!silent || !isTyping) {
+        if (!silent || !isUserEditingField()) {
           refreshCurrentView();
         }
       } else if (!silent) {
@@ -129,8 +148,11 @@
     }
     if (msg) showToast(msg);
     if (state.firebaseUrl) {
-      clearTimeout(persist._cloudTimer);
-      persist._cloudTimer = setTimeout(() => pushToCloud(true), 800);
+      clearTimeout(pendingPushTimer);
+      pendingPushTimer = setTimeout(() => {
+        pendingPushTimer = null;
+        pushToCloud(true);
+      }, 900);
     }
   }
 
@@ -792,13 +814,18 @@
       </tr>
     `;
 
+    const getLiveAttendanceDay = () => state.sectionsData[activeSection][activeAttDay];
+
     $$('.att-num-input').forEach((inp) => {
       const saveNum = (e) => {
+        const liveDay = getLiveAttendanceDay();
         const idx = Number(e.target.dataset.idx);
         const field = e.target.dataset.field;
         const val = e.target.value.trim();
-        day.attendance[idx][field] = val === '' ? '' : Math.max(0, parseInt(val, 10));
-        const s = day.attendance[idx];
+        const s = liveDay.attendance[idx];
+        if (!s) return;
+        s[field] = val === '' ? '' : Math.max(0, parseInt(val, 10));
+        markSessionDirty(activeSection, activeAttDay, s, field);
         const hasVal = s.male !== '' || s.female !== '';
         const totEl = e.target.closest('tr').querySelector('.att-row-total');
         if (totEl) totEl.textContent = hasVal ? (Number(s.male) || 0) + (Number(s.female) || 0) : '—';
@@ -810,7 +837,11 @@
 
     $$('.att-title-input').forEach((inp) => {
       const saveTitle = (e) => {
-        day.attendance[Number(e.target.dataset.idx)].title = e.target.value.trim() || 'ACTIVITY';
+        const liveDay = getLiveAttendanceDay();
+        const s = liveDay.attendance[Number(e.target.dataset.idx)];
+        if (!s) return;
+        s.title = e.target.value.trim() || 'ACTIVITY';
+        markSessionDirty(activeSection, activeAttDay, s, 'title');
         persist();
       };
       inp.addEventListener('input', saveTitle);
@@ -818,20 +849,22 @@
     });
 
     $$('.att-preacher-input').forEach((inp) => {
-      const savePreacher = (e) => {
-        day.attendance[Number(e.target.dataset.idx)].preacher = e.target.value;
+      const savePreacher = (e, trimVal) => {
+        const liveDay = getLiveAttendanceDay();
+        const s = liveDay.attendance[Number(e.target.dataset.idx)];
+        if (!s) return;
+        s.preacher = trimVal ? e.target.value.trim() : e.target.value;
+        markSessionDirty(activeSection, activeAttDay, s, 'preacher');
         persist();
       };
-      inp.addEventListener('input', savePreacher);
-      inp.addEventListener('change', (e) => {
-        day.attendance[Number(e.target.dataset.idx)].preacher = e.target.value.trim();
-        persist();
-      });
+      inp.addEventListener('input', (e) => savePreacher(e, false));
+      inp.addEventListener('change', (e) => savePreacher(e, true));
     });
 
     $$('.del-sess-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        day.attendance.splice(Number(btn.dataset.idx), 1);
+        const liveDay = getLiveAttendanceDay();
+        liveDay.attendance.splice(Number(btn.dataset.idx), 1);
         persist('Activity removed');
         renderAttendance();
       });
@@ -1923,13 +1956,9 @@
   if (state.firebaseUrl) {
     pullFromCloud(true);
     setInterval(() => {
-      const activeEl = document.activeElement;
-      const isTyping =
-        activeEl &&
-        activeEl.closest &&
-        activeEl.closest('.content-wrap') &&
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
-      if (!document.hidden && !isTyping) pullFromCloud(true);
+      if (!document.hidden && !isUserEditingField() && !isCloudPushing && !pendingPushTimer) {
+        pullFromCloud(true);
+      }
     }, 30000);
   }
 })();

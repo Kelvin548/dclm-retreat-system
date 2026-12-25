@@ -392,7 +392,7 @@ function saveState(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-function mergeAppData(current, incoming, preferIncoming = false) {
+function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = null) {
   if (!incoming || !incoming.sectionsData) {
     throw new Error('Invalid retreat data file.');
   }
@@ -459,17 +459,20 @@ function mergeAppData(current, incoming, preferIncoming = false) {
       if (!Array.isArray(curDay.attendance)) curDay.attendance = [];
       (incDay.attendance || []).forEach((incSess) => {
         const match = curDay.attendance.find(
-          (s) => s.title.toLowerCase() === incSess.title.toLowerCase()
+          (s) => (s.id && incSess.id && s.id === incSess.id) || s.title.toLowerCase() === incSess.title.toLowerCase()
         );
         if (match) {
+          const isDirty = (field) =>
+            dirtyKeys && dirtyKeys.has(`${sec.id}|${i}|${match.id || match.title}|${field}`);
           if (preferIncoming) {
-            if (incSess.male !== '' && incSess.male !== undefined) match.male = incSess.male;
-            if (incSess.female !== '' && incSess.female !== undefined) match.female = incSess.female;
-            if (incSess.preacher) match.preacher = incSess.preacher;
+            if (!isDirty('male') && incSess.male !== '' && incSess.male !== undefined) match.male = incSess.male;
+            if (!isDirty('female') && incSess.female !== '' && incSess.female !== undefined) match.female = incSess.female;
+            if (!isDirty('preacher') && incSess.preacher) match.preacher = incSess.preacher;
+            if (!isDirty('title') && incSess.title) match.title = incSess.title;
           } else {
-            if (match.male === '' && incSess.male !== '') match.male = incSess.male;
-            if (match.female === '' && incSess.female !== '') match.female = incSess.female;
-            if (!match.preacher && incSess.preacher) match.preacher = incSess.preacher;
+            if (!isDirty('male') && match.male === '' && incSess.male !== '') match.male = incSess.male;
+            if (!isDirty('female') && match.female === '' && incSess.female !== '') match.female = incSess.female;
+            if (!isDirty('preacher') && !match.preacher && incSess.preacher) match.preacher = incSess.preacher;
           }
         } else {
           curDay.attendance.push({ ...incSess });
