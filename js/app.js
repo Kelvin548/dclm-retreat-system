@@ -141,6 +141,23 @@
     }
   }
 
+  async function saveUserToCloud(userObj) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !userObj || !userObj.id) return false;
+    try {
+      const res = await fetch(`${url}/retreatData/users_by_id/${encodeURIComponent(userObj.id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(userObj)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return true;
+    } catch (err) {
+      console.error('User sync failed:', err);
+      return false;
+    }
+  }
+
   async function patchSessionRowToCloud(secId, dayIdx, rowIdx, rowObj) {
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) return false;
@@ -1450,7 +1467,10 @@
         u.name = newName.trim() || u.name;
         u.phone = newPhone.trim();
         u.section = newSec.trim().toLowerCase() || u.section;
-        persist(`Updated details for ${u.name}`);
+        u.updatedAt = Date.now();
+        saveState(state);
+        saveUserToCloud(u);
+        showToast(`Updated details for ${u.name}`);
         renderUsersMonitor();
       });
     });
@@ -1465,7 +1485,10 @@
           return;
         }
         u.password = newPw.trim();
-        persist(`Password reset for ${u.name}`);
+        u.updatedAt = Date.now();
+        saveState(state);
+        saveUserToCloud(u);
+        showToast(`Password reset for ${u.name}`);
       });
     });
 
@@ -1698,7 +1721,9 @@
       user.lastActive = new Date().toISOString();
       currentUser = user;
       localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
-      persist(`Welcome, ${user.name}`);
+      saveState(state);
+      saveUserToCloud(user);
+      showToast(`Welcome, ${user.name}`);
       applyAuthSession();
     });
 
@@ -1722,21 +1747,26 @@
       }
 
       const newUser = {
-        id: `u_${Date.now()}`,
+        id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name,
         email,
         phone,
         password,
         role,
         section,
+        updatedAt: Date.now(),
         lastActive: new Date().toISOString()
       };
       if (!state.users) state.users = [];
       state.users.push(newUser);
+      if (!state.users_by_id) state.users_by_id = {};
+      state.users_by_id[newUser.id] = newUser;
       currentUser = newUser;
       localStorage.setItem(SESSION_USER_KEY, JSON.stringify(newUser));
       e.target.reset();
-      persist(`Registered & signed in as ${name}`);
+      saveState(state);
+      await saveUserToCloud(newUser);
+      showToast(`Registered & signed in as ${name}`);
       applyAuthSession();
     });
 

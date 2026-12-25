@@ -407,14 +407,28 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
   }
 
   if (!Array.isArray(merged.users)) merged.users = [...DEFAULT_USERS];
-  (incoming.users || []).forEach((incU) => {
+  const incomingUsers = [
+    ...(Array.isArray(incoming.users) ? incoming.users : []),
+    ...(incoming.users_by_id && typeof incoming.users_by_id === 'object' ? Object.values(incoming.users_by_id) : [])
+  ];
+  incomingUsers.forEach((incU) => {
     if (!incU || !incU.email) return;
     const idx = merged.users.findIndex((u) => u.email.toLowerCase() === incU.email.toLowerCase());
     if (idx === -1) {
       merged.users.push(incU);
-    } else if (incU.lastActive && (!merged.users[idx].lastActive || incU.lastActive > merged.users[idx].lastActive)) {
-      merged.users[idx].lastActive = incU.lastActive;
+    } else {
+      const curTs = Number(merged.users[idx].updatedAt || 0);
+      const incTs = Number(incU.updatedAt || 0);
+      if (incTs > curTs) {
+        merged.users[idx] = { ...merged.users[idx], ...incU };
+      } else if (incU.lastActive && (!merged.users[idx].lastActive || incU.lastActive > merged.users[idx].lastActive)) {
+        merged.users[idx].lastActive = incU.lastActive;
+      }
     }
+  });
+  if (!merged.users_by_id) merged.users_by_id = {};
+  merged.users.forEach((u) => {
+    if (u && u.id) merged.users_by_id[u.id] = u;
   });
 
   SECTIONS.forEach((sec) => {
