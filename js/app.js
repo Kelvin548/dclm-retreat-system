@@ -689,7 +689,76 @@
       </tr>
     `;
 
+    renderSessionFrequencyTable();
     renderMasterParticipants();
+  }
+
+  function getSessionFrequencyList(filterSec) {
+    const targetSections = filterSec === 'all' ? SECTIONS.map((s) => s.id) : [filterSec];
+    const items = [];
+    targetSections.forEach((secId) => {
+      (state.sectionsData[secId] || []).forEach((day) => {
+        (day.attendance || []).forEach((s) => {
+          const m = s.male === '' ? 0 : Number(s.male);
+          const f = s.female === '' ? 0 : Number(s.female);
+          const total = m + f;
+          if (total > 0 || (s.preacher && s.preacher.trim())) {
+            items.push({
+              dayNumber: day.dayNumber,
+              dateLabel: day.dateLabel,
+              secShort: getSectionShort(secId),
+              title: s.title,
+              topic: s.topic || '',
+              preacher: s.preacher || '—',
+              male: m,
+              female: f,
+              total
+            });
+          }
+        });
+      });
+    });
+    items.sort((a, b) => b.total - a.total);
+    return items;
+  }
+
+  function renderSessionFrequencyTable() {
+    const items = getSessionFrequencyList(activeResultsFilter);
+    const tbody = $('#sessionFrequencyTable tbody');
+    const peakBadge = $('#freqPeakBadge');
+
+    if (!items.length) {
+      peakBadge.textContent = 'Peak: —';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No session headcounts or preachers recorded yet.</td></tr>';
+      return;
+    }
+
+    const maxTotal = Math.max(...items.map((x) => x.total), 1);
+    const top = items[0];
+    peakBadge.textContent = `Peak: ${top.title} (${top.total})`;
+
+    tbody.innerHTML = items
+      .map((item) => {
+        const pct = Math.round((item.total / maxTotal) * 100);
+        return `
+        <tr>
+          <td>Day ${item.dayNumber} <small style="color:var(--muted)">(${escapeHtml(item.dateLabel)})</small></td>
+          <td><span class="badge badge-blue">${escapeHtml(item.secShort)}</span></td>
+          <td>
+            <strong>${escapeHtml(item.title)}</strong>
+            ${item.topic ? `<div style="font-size:0.74rem;color:var(--muted)">${escapeHtml(item.topic)}</div>` : ''}
+          </td>
+          <td>${escapeHtml(item.preacher)}</td>
+          <td>${item.male}</td>
+          <td>${item.female}</td>
+          <td><strong>${item.total}</strong></td>
+          <td>
+            <div class="freq-bar-wrap" title="${pct}% of peak"><div class="freq-bar-fill" style="width:${pct}%"></div></div>
+            <small style="margin-left:6px;color:var(--muted)">${pct}%</small>
+          </td>
+        </tr>`;
+      })
+      .join('');
   }
 
   function renderMasterParticipants() {
@@ -822,6 +891,31 @@
         all.bySection[s.id].totals
       );
     });
+
+    const freqItems = getSessionFrequencyList('all');
+    const freqRowsHtml = freqItems.length
+      ? freqItems
+          .map(
+            (x) => `
+          <tr>
+            <td>Day ${x.dayNumber} (${escapeHtml(x.dateLabel)})</td>
+            <td>${escapeHtml(x.secShort)}</td>
+            <td>${escapeHtml(x.title)}</td>
+            <td>${escapeHtml(x.preacher)}</td>
+            <td>${x.male}</td>
+            <td>${x.female}</td>
+            <td><strong>${x.total}</strong></td>
+          </tr>`
+          )
+          .join('')
+      : '<tr><td colspan="7">No session headcounts recorded yet.</td></tr>';
+
+    sectionsHtml += `
+      <h3 class="rep-section-title">SESSION HEADCOUNT &amp; PREACHER FREQUENCY (HIGHEST TO LOWEST)</h3>
+      <table class="rep-table" style="font-size:0.8rem;">
+        <thead><tr><th>Day</th><th>Section</th><th>Period / Message</th><th>Preacher</th><th>Male</th><th>Female</th><th>Total</th></tr></thead>
+        <tbody>${freqRowsHtml}</tbody>
+      </table>`;
 
     $('#reportDocument').innerHTML = `
       <div class="rep-header">

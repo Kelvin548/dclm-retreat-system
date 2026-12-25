@@ -423,7 +423,10 @@
 
           <div class="card">
             <div class="card-header-row">
-              <h3>Session Attendance (<span class="current-att-sec-text">Youth</span> • <span class="current-att-day-text">Day 1</span>)</h3>
+              <div>
+                <h3>Session Headcount &amp; Preacher (<span class="current-att-sec-text">Youth</span> • <span class="current-att-day-text">Day 1</span>)</h3>
+                <p class="helper-text" style="margin:2px 0 0;">Enter the auditorium headcount (Male &amp; Female) and the Preacher for each period.</p>
+              </div>
               <button class="btn btn-outline btn-xs" id="addCustomSessionBtn">+ Add Activity to Day</button>
             </div>
             <div class="table-responsive">
@@ -508,6 +511,34 @@
                 </thead>
                 <tbody></tbody>
                 <tfoot></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Session Headcount & Preacher Frequency Table -->
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h3>Session Headcount &amp; Preacher Frequency Table</h3>
+                <p class="helper-text" style="margin:2px 0 0;">Shows which message had the highest auditorium headcount, along with each session's preacher.</p>
+              </div>
+              <span class="badge badge-amber" id="freqPeakBadge">Peak: —</span>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="sessionFrequencyTable">
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th>Section</th>
+                    <th>Period / Session</th>
+                    <th>Preacher</th>
+                    <th>Male</th>
+                    <th>Female</th>
+                    <th>Total</th>
+                    <th>Auditorium Frequency</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
               </table>
             </div>
           </div>

@@ -818,6 +818,22 @@ textarea:focus {
   background: #dbeafe;
 }
 
+.freq-bar-wrap {
+  width: 130px;
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.freq-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #1fa8e0, #1a3b72, #cf1e28);
+  border-radius: 999px;
+}
+
 .table-num-input {
   width: 66px !important;
   padding: 4px 6px !important;
