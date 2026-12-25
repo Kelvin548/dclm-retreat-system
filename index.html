@@ -170,8 +170,7 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <span class="save-indicator" id="saveIndicator">Saved locally</span>
-          <button class="btn btn-outline btn-sm" id="quickSyncBtn" title="Sync with shared cloud database if configured">Sync</button>
+          <button class="btn btn-outline btn-sm" id="quickSyncBtn" title="Sync with shared cloud database">Sync</button>
           <button class="btn btn-outline btn-sm" id="quickExportBtn">Export Data</button>
           <button class="btn btn-primary btn-sm" data-goto="results">View Results</button>
         </div>
@@ -350,6 +349,12 @@
                     <select id="partDistrict" required></select>
                   </div>
                   <div class="form-group">
+                    <label for="partSubLocation">Sub-Location / Town (Optional)</label>
+                    <input type="text" id="partSubLocation" placeholder="e.g. Old Town, Beposo..." />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
                     <label for="partRole">Category *</label>
                     <select id="partRole" required>
                       <option value="member">Member</option>
@@ -357,16 +362,14 @@
                       <option value="worker">Worker / Leader (Also counted as Member)</option>
                     </select>
                   </div>
-                </div>
-                <div class="form-row">
                   <div class="form-group">
                     <label for="partPhone">Phone (Optional)</label>
                     <input type="tel" id="partPhone" placeholder="e.g. 024..." />
                   </div>
-                  <div class="form-group">
-                    <label for="partNotes">Notes (Optional)</label>
-                    <input type="text" id="partNotes" placeholder="Remarks" />
-                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="partNotes">Notes (Optional)</label>
+                  <input type="text" id="partNotes" placeholder="Remarks" />
                 </div>
                 <button type="submit" class="btn btn-primary btn-block">Submit Participant &rarr; Update Headcount</button>
               </form>
@@ -420,6 +423,7 @@
                     <th>Full Name</th>
                     <th>Gender</th>
                     <th>District</th>
+                    <th>Sub-Location</th>
                     <th>Category</th>
                     <th>Phone</th>
                     <th>Action</th>

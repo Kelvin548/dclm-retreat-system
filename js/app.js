@@ -77,7 +77,7 @@
         body: JSON.stringify(state)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      $('#saveIndicator').textContent = 'Synced Live';
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
       if (!silent) showToast('Synced to shared cloud database');
     } catch (err) {
       console.error('Cloud push failed:', err);
@@ -100,7 +100,7 @@
         merged.firebaseUrl = state.firebaseUrl;
         state = merged;
         saveState(state);
-        $('#saveIndicator').textContent = 'Pulled from Cloud';
+        if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Pulled from Cloud';
         if (!silent) showToast(`Synced! Merged ${addedParticipants} new participant(s)`);
         refreshCurrentView();
       } else if (!silent) {
@@ -115,7 +115,9 @@
 
   function persist(msg) {
     saveState(state);
-    $('#saveIndicator').textContent = state.firebaseUrl ? 'Saving & syncing...' : 'Saved locally';
+    if ($('#saveIndicator')) {
+      $('#saveIndicator').textContent = state.firebaseUrl ? 'Saving & syncing...' : 'Saved locally';
+    }
     if (msg) showToast(msg);
     if (state.firebaseUrl) {
       clearTimeout(persist._cloudTimer);
@@ -564,7 +566,7 @@
 
     const tbody = $('#participantsListTable tbody');
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No named participants in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted)">No named participants in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
       return;
     }
 
@@ -576,7 +578,8 @@
         <td><strong>${escapeHtml(p.name)}</strong></td>
         <td>${p.gender === 'female' ? 'Female' : 'Male'}</td>
         <td>${escapeHtml(p.district)}</td>
-        <td>${roleLabels[p.role] || 'Member (A)'}</td>
+        <td>${escapeHtml(p.subLocation || '—')}</td>
+        <td>${roleLabels[p.role] || 'Member'}</td>
         <td>${escapeHtml(p.phone || '—')}</td>
         <td><button type="button" class="btn btn-danger-outline btn-xs delete-part-btn" data-id="${escapeHtml(p.id)}">Remove</button></td>
       </tr>`
@@ -1655,6 +1658,7 @@
         name,
         gender: $('#partGender').value,
         district: $('#partDistrict').value,
+        subLocation: $('#partSubLocation').value.trim(),
         role: $('#partRole').value,
         phone: $('#partPhone').value.trim(),
         notes: $('#partNotes').value.trim(),
