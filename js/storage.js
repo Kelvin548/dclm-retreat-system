@@ -129,6 +129,7 @@ function createEmptyDay(dayNum, dayDef, districts) {
       waterBaptism: { male: 0, female: 0 }
     },
     participants: [],
+    altarRecords: [],
     attendance,
     goodThings: '',
     challenges: ''
@@ -228,6 +229,15 @@ function mergeAppData(current, incoming) {
           curDay.participants.push(p);
           existingIds.add(p.id);
           addedParticipants++;
+        }
+      });
+
+      if (!curDay.altarRecords) curDay.altarRecords = [];
+      const existingAltarIds = new Set(curDay.altarRecords.map((a) => a.id));
+      (incDay.altarRecords || []).forEach((a) => {
+        if (a && a.id && !existingAltarIds.has(a.id)) {
+          curDay.altarRecords.push(a);
+          existingAltarIds.add(a.id);
         }
       });
 

@@ -6,6 +6,7 @@
   let state = loadState();
   let activeSection = 'youth';
   let activeRegDay = 0;
+  let activeAltarDay = 0;
   let activeAttDay = 0;
   let activeObsDay = 0;
   let activeResultsFilter = 'all'; // 'all' | 'youth' | 'campus' | 'children' | 'adult'
@@ -129,6 +130,12 @@
       if (p.waterBaptism) res.waterBaptism[g] += 1;
     });
 
+    (day.altarRecords || []).forEach((a) => {
+      const g = a.gender === 'female' ? 'female' : 'male';
+      if (a.type === 'altar' || a.type === 'both') res.altarCall[g] += 1;
+      if (a.type === 'baptism' || a.type === 'both') res.waterBaptism[g] += 1;
+    });
+
     cats.forEach((c) => {
       res[c].total = res[c].male + res[c].female;
     });
@@ -231,6 +238,7 @@
     overview: 'Front Page & Overview',
     programme: '2026 December Retreat Programme Outline',
     registration: 'Registration & Headcount (By Section)',
+    altar: 'Altar Call & Water Baptism Records',
     attendance: 'Daily Session Attendance',
     results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
@@ -248,6 +256,7 @@
     const tab = getActiveTab();
     if (tab === 'overview') renderOverview();
     if (tab === 'registration') renderRegistration();
+    if (tab === 'altar') renderAltarTab();
     if (tab === 'attendance') renderAttendance();
     if (tab === 'results') renderResults();
     if (tab === 'observations') renderObservations();
@@ -474,7 +483,7 @@
 
     const tbody = $('#participantsListTable tbody');
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted)">No named participants in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No named participants in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
       return;
     }
 
@@ -487,8 +496,6 @@
         <td>${p.gender === 'female' ? 'Female' : 'Male'}</td>
         <td>${escapeHtml(p.district)}</td>
         <td>${roleLabels[p.role] || 'Member (A)'}</td>
-        <td>${p.altarCall ? '<span class="badge badge-amber">Yes</span>' : '—'}</td>
-        <td>${p.waterBaptism ? '<span class="badge badge-blue">Yes</span>' : '—'}</td>
         <td>${escapeHtml(p.phone || '—')}</td>
         <td><button type="button" class="btn btn-danger-outline btn-xs delete-part-btn" data-id="${escapeHtml(p.id)}">Remove</button></td>
       </tr>`
@@ -502,6 +509,92 @@
         persist('Participant removed');
         renderDayHeadcountTable();
         renderParticipantsList();
+      });
+    });
+  }
+
+  /* ---------------- Render: Altar Call & Water Baptism ---------------- */
+  function renderAltarTab() {
+    renderSectionPills('#altarSectionPills', activeSection, (secId) => {
+      activeSection = secId;
+      renderAltarTab();
+    });
+    renderDayPills('#altarDayPills', activeSection, activeAltarDay, (idx) => {
+      activeAltarDay = idx;
+      renderAltarTab();
+    });
+
+    const altarDist = $('#altarDistrict');
+    const prev = altarDist.value;
+    altarDist.innerHTML = state.districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    if (state.districts.includes(prev)) altarDist.value = prev;
+
+    const day = state.sectionsData[activeSection][activeAltarDay];
+    $$('.current-altar-sec-text').forEach((el) => (el.textContent = getSectionShort(activeSection)));
+    $$('.current-altar-day-text').forEach((el) => (el.textContent = `Day ${day.dayNumber}`));
+
+    const hc = computeDayHeadcounts(day);
+    const summaryRows = [
+      { key: 'altarCall', label: 'Altar Call (New Converts)' },
+      { key: 'waterBaptism', label: 'Water Baptism' }
+    ];
+    $('#altarSummaryTable tbody').innerHTML = summaryRows
+      .map(
+        (r) => `
+      <tr>
+        <td><strong>${r.label}</strong></td>
+        <td><input type="number" min="0" class="table-num-input altar-hc-input" data-cat="${r.key}" data-field="male" value="${hc[r.key].manualMale}" /></td>
+        <td><input type="number" min="0" class="table-num-input altar-hc-input" data-cat="${r.key}" data-field="female" value="${hc[r.key].manualFemale}" /></td>
+        <td><strong>${hc[r.key].total}</strong> <small style="color:var(--muted)">(${hc[r.key].male}M / ${hc[r.key].female}F)</small></td>
+      </tr>`
+      )
+      .join('');
+
+    $$('.altar-hc-input').forEach((inp) => {
+      inp.addEventListener('change', (e) => {
+        const cat = e.target.dataset.cat;
+        const field = e.target.dataset.field;
+        if (!day.headcounts) day.headcounts = {};
+        if (!day.headcounts[cat]) day.headcounts[cat] = { male: 0, female: 0 };
+        day.headcounts[cat][field] = Math.max(0, parseInt(e.target.value || '0', 10));
+        persist();
+        renderAltarTab();
+      });
+    });
+
+    const list = day.altarRecords || [];
+    const tbody = $('#altarListTable tbody');
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No Altar Call or Water Baptism records in ${escapeHtml(getSectionLabel(activeSection))} for Day ${day.dayNumber} yet.</td></tr>`;
+      return;
+    }
+
+    const typeLabels = {
+      altar: '<span class="badge badge-amber">Altar Call</span>',
+      baptism: '<span class="badge badge-blue">Water Baptism</span>',
+      both: '<span class="badge badge-amber">Altar Call</span> <span class="badge badge-blue">Baptism</span>'
+    };
+
+    tbody.innerHTML = list
+      .map(
+        (a, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${escapeHtml(a.name)}</strong></td>
+        <td>${a.gender === 'female' ? 'Female' : 'Male'}</td>
+        <td>${escapeHtml(a.district)}</td>
+        <td>${typeLabels[a.type] || a.type}</td>
+        <td>${escapeHtml(a.phone || '—')}</td>
+        <td><button type="button" class="btn btn-danger-outline btn-xs del-altar-btn" data-id="${escapeHtml(a.id)}">Remove</button></td>
+      </tr>`
+      )
+      .join('');
+
+    $$('.del-altar-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        day.altarRecords = day.altarRecords.filter((a) => a.id !== btn.dataset.id);
+        persist('Record removed');
+        renderAltarTab();
       });
     });
   }
@@ -1132,8 +1225,6 @@
         gender: $('#partGender').value,
         district: $('#partDistrict').value,
         role: $('#partRole').value,
-        altarCall: $('#partAltarCall').checked,
-        waterBaptism: $('#partWaterBaptism').checked,
         phone: $('#partPhone').value.trim(),
         notes: $('#partNotes').value.trim(),
         createdAt: new Date().toISOString()
@@ -1142,8 +1233,6 @@
       $('#partName').value = '';
       $('#partPhone').value = '';
       $('#partNotes').value = '';
-      $('#partAltarCall').checked = false;
-      $('#partWaterBaptism').checked = false;
 
       persist(`Added ${name} to ${getSectionShort(activeSection)} (Day ${day.dayNumber})`);
       renderDayHeadcountTable();
@@ -1152,6 +1241,32 @@
       const hcCard = $('#headcountStageCard');
       hcCard.style.boxShadow = '0 0 0 3px rgba(29, 78, 216, 0.35)';
       setTimeout(() => (hcCard.style.boxShadow = ''), 900);
+    });
+
+    // Add Altar Call / Water Baptism record
+    $('#altarForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('#altarName').value.trim();
+      if (!name) return;
+
+      const day = state.sectionsData[activeSection][activeAltarDay];
+      if (!day.altarRecords) day.altarRecords = [];
+      day.altarRecords.unshift({
+        id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        gender: $('#altarGender').value,
+        district: $('#altarDistrict').value,
+        type: $('#altarType').value,
+        phone: $('#altarPhone').value.trim(),
+        notes: $('#altarNotes').value.trim(),
+        createdAt: new Date().toISOString()
+      });
+
+      $('#altarName').value = '';
+      $('#altarPhone').value = '';
+      $('#altarNotes').value = '';
+      persist(`Saved record for ${name}`);
+      renderAltarTab();
     });
 
     $('#partSearchInput').addEventListener('input', renderParticipantsList);
