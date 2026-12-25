@@ -1388,9 +1388,8 @@
         createdAt: new Date().toISOString()
       });
 
-      $('#partName').value = '';
-      $('#partPhone').value = '';
-      $('#partNotes').value = '';
+      e.target.reset();
+      $('#partName').focus();
 
       persist(`Added ${name} to ${getSectionShort(activeSection)} (Day ${day.dayNumber})`);
       renderDayHeadcountTable();
@@ -1420,9 +1419,8 @@
         createdAt: new Date().toISOString()
       });
 
-      $('#altarName').value = '';
-      $('#altarPhone').value = '';
-      $('#altarNotes').value = '';
+      e.target.reset();
+      $('#altarName').focus();
       persist(`Saved record for ${name}`);
       renderAltarTab();
     });
