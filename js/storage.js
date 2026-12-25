@@ -102,11 +102,6 @@ const PROGRAMME_2026_DAYS = [
 ];
 
 function createEmptyDay(dayNum, dayDef, districts) {
-  const manualCounts = {};
-  districts.forEach((d) => {
-    manualCounts[d] = { male: 0, female: 0, nm: 0 };
-  });
-
   const attendance = (dayDef.sessions || []).map((item, idx) => ({
     id: `d${dayNum}_s${idx + 1}`,
     title: typeof item === 'string' ? item : item.title,
@@ -121,7 +116,6 @@ function createEmptyDay(dayNum, dayDef, districts) {
     dayName: dayDef.dayName,
     dateLabel: dayDef.dateLabel,
     visitors: 0,
-    manualCounts,
     headcounts: {
       members: { male: 0, female: 0 },
       visitors: { male: 0, female: 0 },
