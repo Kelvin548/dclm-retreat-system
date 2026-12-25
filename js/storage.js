@@ -455,7 +455,7 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
         });
       }
 
-      // Attendance
+      // Attendance (merge by id/title with updatedAt timestamp so out-of-order responses never regress counts)
       if (!Array.isArray(curDay.attendance)) curDay.attendance = [];
       (incDay.attendance || []).forEach((incSess) => {
         const match = curDay.attendance.find(
@@ -464,11 +464,22 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
         if (match) {
           const isDirty = (field) =>
             dirtyKeys && dirtyKeys.has(`${sec.id}|${i}|${match.id || match.title}|${field}`);
-          if (preferIncoming) {
-            if (!isDirty('male') && incSess.male !== '' && incSess.male !== undefined) match.male = incSess.male;
-            if (!isDirty('female') && incSess.female !== '' && incSess.female !== undefined) match.female = incSess.female;
-            if (!isDirty('preacher') && incSess.preacher) match.preacher = incSess.preacher;
+          const incTs = Number(incSess.updatedAt || 0);
+          const curTs = Number(match.updatedAt || 0);
+          const shouldTakeIncoming = preferIncoming ? incTs >= curTs : incTs > curTs;
+
+          if (shouldTakeIncoming) {
+            if (!isDirty('male') && incSess.male !== undefined && (incSess.male !== '' || incTs > curTs)) {
+              match.male = incSess.male;
+            }
+            if (!isDirty('female') && incSess.female !== undefined && (incSess.female !== '' || incTs > curTs)) {
+              match.female = incSess.female;
+            }
+            if (!isDirty('preacher') && incSess.preacher !== undefined && (incSess.preacher !== '' || incTs > curTs)) {
+              match.preacher = incSess.preacher;
+            }
             if (!isDirty('title') && incSess.title) match.title = incSess.title;
+            if (incTs > curTs) match.updatedAt = incTs;
           } else {
             if (!isDirty('male') && match.male === '' && incSess.male !== '') match.male = incSess.male;
             if (!isDirty('female') && match.female === '' && incSess.female !== '') match.female = incSess.female;

@@ -115,7 +115,7 @@
       if (!silent) showToast('Enter a Firebase URL in Cloud Sync & Merge first');
       return;
     }
-    if (silent && (isCloudPushing || pendingPushTimer)) return;
+    if (silent && (isCloudPushing || pendingPushTimer || Object.keys(persistSessionRow._timers).length > 0)) return;
     try {
       const res = await fetch(`${url}/retreatData.json`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -140,6 +140,54 @@
       if (!silent) alert('Could not connect to Firebase URL: ' + err.message);
     }
   }
+
+  async function patchSessionRowToCloud(secId, dayIdx, rowIdx, rowObj) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url) return false;
+    try {
+      const res = await fetch(`${url}/retreatData/sectionsData/${secId}/${dayIdx}/attendance/${rowIdx}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: rowObj.id,
+          title: rowObj.title,
+          topic: rowObj.topic || '',
+          male: rowObj.male,
+          female: rowObj.female,
+          preacher: rowObj.preacher || '',
+          updatedAt: rowObj.updatedAt || Date.now(),
+          updatedBy: currentUser ? currentUser.email : ''
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      ['male', 'female', 'preacher', 'title'].forEach((f) => {
+        dirtySessionFields.delete(`${secId}|${dayIdx}|${rowObj.id || rowObj.title}|${f}`);
+      });
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
+      return true;
+    } catch (err) {
+      console.error('Session row PATCH failed:', err);
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Sync error (saved locally)';
+      showToast('Cloud sync error — changes kept locally');
+      return false;
+    }
+  }
+
+  function persistSessionRow(secId, dayIdx, rowIdx) {
+    saveState(state);
+    if ($('#saveIndicator')) {
+      $('#saveIndicator').textContent = state.firebaseUrl ? 'Saving & syncing...' : 'Saved locally';
+    }
+    if (!state.firebaseUrl) return;
+    const key = `${secId}|${dayIdx}|${rowIdx}`;
+    clearTimeout(persistSessionRow._timers[key]);
+    persistSessionRow._timers[key] = setTimeout(() => {
+      delete persistSessionRow._timers[key];
+      const rowObj = state.sectionsData[secId][dayIdx].attendance[rowIdx];
+      if (rowObj) patchSessionRowToCloud(secId, dayIdx, rowIdx, rowObj);
+    }, 600);
+  }
+  persistSessionRow._timers = {};
 
   function persist(msg) {
     saveState(state);
@@ -333,6 +381,9 @@
     $('#topbarTitle').textContent = TAB_TITLES[tabName] || 'Retreat System';
     $('#sidebar').classList.remove('open');
     refreshCurrentView();
+    if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'report', 'users'].includes(tabName)) {
+      pullFromCloud(true);
+    }
   }
 
   function renderSectionPills(containerId, currentSec, onSelect) {
@@ -816,6 +867,23 @@
 
     const getLiveAttendanceDay = () => state.sectionsData[activeSection][activeAttDay];
 
+    const updatePeakFooter = (liveDay) => {
+      let peakTotal = 0;
+      let peakTitle = '';
+      (liveDay.attendance || []).forEach((item) => {
+        const mC = item.male === '' ? 0 : Number(item.male);
+        const fC = item.female === '' ? 0 : Number(item.female);
+        if ((item.male !== '' || item.female !== '') && mC + fC > peakTotal) {
+          peakTotal = mC + fC;
+          peakTitle = item.title;
+        }
+      });
+      const footTd = $('#attendanceTable tfoot td');
+      if (footTd) {
+        footTd.textContent = `${getSectionLabel(activeSection)} — Day ${liveDay.dayNumber} Peak Session: ${peakTitle ? `${peakTitle} (${peakTotal})` : 'No attendance entered yet'}`;
+      }
+    };
+
     $$('.att-num-input').forEach((inp) => {
       const saveNum = (e) => {
         const liveDay = getLiveAttendanceDay();
@@ -825,11 +893,13 @@
         const s = liveDay.attendance[idx];
         if (!s) return;
         s[field] = val === '' ? '' : Math.max(0, parseInt(val, 10));
+        s.updatedAt = Date.now();
         markSessionDirty(activeSection, activeAttDay, s, field);
         const hasVal = s.male !== '' || s.female !== '';
         const totEl = e.target.closest('tr').querySelector('.att-row-total');
         if (totEl) totEl.textContent = hasVal ? (Number(s.male) || 0) + (Number(s.female) || 0) : '—';
-        persist();
+        updatePeakFooter(liveDay);
+        persistSessionRow(activeSection, activeAttDay, idx);
       };
       inp.addEventListener('input', saveNum);
       inp.addEventListener('change', saveNum);
@@ -838,11 +908,14 @@
     $$('.att-title-input').forEach((inp) => {
       const saveTitle = (e) => {
         const liveDay = getLiveAttendanceDay();
-        const s = liveDay.attendance[Number(e.target.dataset.idx)];
+        const idx = Number(e.target.dataset.idx);
+        const s = liveDay.attendance[idx];
         if (!s) return;
         s.title = e.target.value.trim() || 'ACTIVITY';
+        s.updatedAt = Date.now();
         markSessionDirty(activeSection, activeAttDay, s, 'title');
-        persist();
+        updatePeakFooter(liveDay);
+        persistSessionRow(activeSection, activeAttDay, idx);
       };
       inp.addEventListener('input', saveTitle);
       inp.addEventListener('change', saveTitle);
@@ -851,11 +924,13 @@
     $$('.att-preacher-input').forEach((inp) => {
       const savePreacher = (e, trimVal) => {
         const liveDay = getLiveAttendanceDay();
-        const s = liveDay.attendance[Number(e.target.dataset.idx)];
+        const idx = Number(e.target.dataset.idx);
+        const s = liveDay.attendance[idx];
         if (!s) return;
         s.preacher = trimVal ? e.target.value.trim() : e.target.value;
+        s.updatedAt = Date.now();
         markSessionDirty(activeSection, activeAttDay, s, 'preacher');
-        persist();
+        persistSessionRow(activeSection, activeAttDay, idx);
       };
       inp.addEventListener('input', (e) => savePreacher(e, false));
       inp.addEventListener('change', (e) => savePreacher(e, true));
