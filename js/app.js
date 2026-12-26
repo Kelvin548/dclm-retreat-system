@@ -1395,7 +1395,6 @@
     const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(obsUrl)}`;
     if ($('#qrShareLinkInput')) $('#qrShareLinkInput').value = obsUrl;
     if ($('#obsQrImage')) $('#obsQrImage').src = qrImgUrl;
-    if ($('#downloadQrBtn')) $('#downloadQrBtn').href = qrImgUrl;
 
     const day = state.sectionsData[activeSection][activeObsDay];
     const secObs = getSectionObs(activeSection);
@@ -2256,6 +2255,98 @@
         inp.select();
         navigator.clipboard?.writeText(inp.value);
         showToast('Observation QR link copied!');
+      });
+    }
+
+    if ($('#downloadQrBtn')) {
+      $('#downloadQrBtn').addEventListener('click', () => {
+        const obsUrl = $('#qrShareLinkInput').value;
+        const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=${encodeURIComponent(obsUrl)}`;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 760;
+        canvas.height = 980;
+        const ctx = canvas.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Outer Navy Border
+        ctx.strokeStyle = '#1a3b72';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+
+        // Top Accent Strip
+        const grad = ctx.createLinearGradient(24, 24, canvas.width - 24, 24);
+        grad.addColorStop(0, '#112c54');
+        grad.addColorStop(0.6, '#1fa8e0');
+        grad.addColorStop(1, '#cf1e28');
+        ctx.fillStyle = grad;
+        ctx.fillRect(24, 24, canvas.width - 48, 16);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#112c54';
+        ctx.font = 'bold 30px Segoe UI, Arial, sans-serif';
+        ctx.fillText('DEEPER CHRISTIAN LIFE MINISTRY', canvas.width / 2, 165);
+
+        ctx.fillStyle = '#cf1e28';
+        ctx.font = 'bold 21px Segoe UI, Arial, sans-serif';
+        ctx.fillText('MAMPONG DIVISION • 2026 DECEMBER RETREAT', canvas.width / 2, 202);
+
+        ctx.fillStyle = '#0f1f3d';
+        ctx.font = 'bold 20px Segoe UI, Arial, sans-serif';
+        ctx.fillText('SECTION LEADERS OBSERVATION PORTAL', canvas.width / 2, 255);
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '18px Segoe UI, Arial, sans-serif';
+        ctx.fillText('Scan this QR code with your phone camera to select your section', canvas.width / 2, 290);
+        ctx.fillText('(Youth, Campus, Children, or Adult) and submit daily observations,', canvas.width / 2, 316);
+        ctx.fillText('challenges, conclusions & recommendations.', canvas.width / 2, 342);
+
+        // QR Box Frame
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(160, 380, 440, 440);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '15px Segoe UI, Arial, sans-serif';
+        ctx.fillText(obsUrl, canvas.width / 2, 875);
+
+        const logoImg = new Image();
+        logoImg.onload = () => {
+          ctx.drawImage(logoImg, canvas.width / 2 - 42, 52, 84, 84);
+          const qrImg = new Image();
+          qrImg.crossOrigin = 'anonymous';
+          qrImg.onload = () => {
+            ctx.drawImage(qrImg, 180, 400, 400, 400);
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = 'DCLM-Observation-QR-Poster.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('QR Poster (.png) downloaded!');
+          };
+          qrImg.onerror = () => window.open(qrImgUrl, '_blank');
+          qrImg.src = qrImgUrl;
+        };
+        logoImg.onerror = () => {
+          const qrImg = new Image();
+          qrImg.crossOrigin = 'anonymous';
+          qrImg.onload = () => {
+            ctx.drawImage(qrImg, 180, 400, 400, 400);
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = 'DCLM-Observation-QR-Poster.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('QR Poster (.png) downloaded!');
+          };
+          qrImg.src = qrImgUrl;
+        };
+        logoImg.src = 'assets/logo.png';
       });
     }
 
