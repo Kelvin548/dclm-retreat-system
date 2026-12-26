@@ -525,6 +525,19 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
           curDay.attendance.push({ ...incSess });
         }
       });
+      if (preferIncoming && Array.isArray(incDay.attendance) && incDay.attendance.length) {
+        const orderMap = new Map();
+        incDay.attendance.forEach((s, idx) => {
+          orderMap.set(s.id || s.title.toLowerCase(), idx);
+        });
+        curDay.attendance.sort((a, b) => {
+          const ka = a.id || a.title.toLowerCase();
+          const kb = b.id || b.title.toLowerCase();
+          const ia = orderMap.has(ka) ? orderMap.get(ka) : 999;
+          const ib = orderMap.has(kb) ? orderMap.get(kb) : 999;
+          return ia - ib;
+        });
+      }
 
       if (incDay.goodThings && !curDay.goodThings.includes(incDay.goodThings)) {
         curDay.goodThings = [curDay.goodThings, incDay.goodThings].filter(Boolean).join('\n');
