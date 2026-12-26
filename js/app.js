@@ -117,7 +117,7 @@
     }
     if (silent && (isCloudPushing || pendingPushTimer || Object.keys(persistSessionRow._timers).length > 0)) return;
     try {
-      const res = await fetch(`${url}/retreatData.json`);
+      const res = await fetch(`${url}/retreatData.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const incoming = await res.json();
       if (incoming && incoming.sectionsData) {
@@ -2551,6 +2551,6 @@
       if (!isObserveMode && !document.hidden && !isUserEditingField() && !isCloudPushing && !pendingPushTimer) {
         pullFromCloud(true);
       }
-    }, 30000);
+    }, 8000);
   }
 })();
