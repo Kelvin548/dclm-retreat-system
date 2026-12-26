@@ -967,6 +967,8 @@
     $$('.del-sess-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const liveDay = getLiveAttendanceDay();
+        const sess = liveDay.attendance[Number(btn.dataset.idx)];
+        if (!confirm(`Remove "${sess ? sess.title : 'this session'}" from this day's schedule?`)) return;
         liveDay.attendance.splice(Number(btn.dataset.idx), 1);
         persist('Activity removed');
         renderAttendance();
