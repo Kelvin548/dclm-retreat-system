@@ -485,6 +485,16 @@
                     <input type="tel" id="altarPhone" placeholder="e.g. 024..." />
                   </div>
                 </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="altarMessage">Message Taught (Where Altar Call Was Made) *</label>
+                    <input type="text" id="altarMessage" required placeholder="e.g. Jesus, the Saviour of all People" />
+                  </div>
+                  <div class="form-group">
+                    <label for="altarPreacher">Minister / Preacher *</label>
+                    <input type="text" id="altarPreacher" required placeholder="e.g. Pastor Boakye" />
+                  </div>
+                </div>
                 <button type="submit" class="btn btn-secondary btn-block">+ Save Altar Call Record</button>
               </form>
 
@@ -586,6 +596,8 @@
                       <th>Gender</th>
                       <th>District</th>
                       <th>Date</th>
+                      <th>Message Taught</th>
+                      <th>Preacher</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -702,6 +714,25 @@
                 <tbody></tbody>
                 <tfoot></tfoot>
               </table>
+            </div>
+          </div>
+
+          <!-- Visual Analytics: Section Frequency Diagram & Male/Female Pie Chart -->
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header-row">
+                <h3>Section Frequency Diagram (Youth, Campus, Children, Adult)</h3>
+                <span class="badge badge-blue" id="topSectionBadge">Highest: —</span>
+              </div>
+              <div id="sectionFreqChart" class="chart-box"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-row">
+                <h3>Male vs. Female Distribution</h3>
+                <span class="badge badge-amber" id="genderRatioBadge">Total: 0</span>
+              </div>
+              <div id="genderPieChart" class="pie-chart-wrap"></div>
             </div>
           </div>
 

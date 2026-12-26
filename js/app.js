@@ -803,11 +803,13 @@
             <td>${a.gender === 'female' ? 'Female' : 'Male'}</td>
             <td>${escapeHtml(a.district)}</td>
             <td>Day ${dayNumber} (${escapeHtml(a.recordDate || '')})</td>
+            <td>${escapeHtml(a.messageTaught || '—')}</td>
+            <td>${escapeHtml(a.preacher || '—')}</td>
             <td><button type="button" class="btn btn-danger-outline btn-xs del-altar-btn" data-day="${dIdx}" data-id="${escapeHtml(a.id)}">Remove</button></td>
           </tr>`
           )
           .join('')
-      : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No Altar Call records in ${escapeHtml(getSectionLabel(activeSection))} yet.</td></tr>`;
+      : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">No Altar Call records in ${escapeHtml(getSectionLabel(activeSection))} yet.</td></tr>`;
 
     const bapTbody = $('#baptismListTable tbody');
     bapTbody.innerHTML = allBaptism.length
@@ -1068,8 +1070,74 @@
       </tr>
     `;
 
+    renderResultsCharts(all, totals);
     renderSessionFrequencyTable();
     renderMasterParticipants();
+  }
+
+  function renderResultsCharts(all, activeTotals) {
+    // 1. Section Frequency Diagram (Youth, Campus, Children, Adult)
+    const secRows = SECTIONS.map((s) => ({
+      label: s.label,
+      total: all.bySection[s.id].totals.general.total
+    })).sort((a, b) => b.total - a.total);
+
+    const peakVal = Math.max(...secRows.map((r) => r.total), 1);
+    const topSec = secRows[0];
+    $('#topSectionBadge').textContent = topSec && topSec.total > 0 ? `Highest: ${topSec.label} (${topSec.total})` : 'Highest: —';
+
+    $('#sectionFreqChart').innerHTML = secRows
+      .map((r, idx) => {
+        const pct = Math.round((r.total / peakVal) * 100);
+        return `
+        <div class="sec-bar-row">
+          <div class="sec-bar-label">
+            <span>${escapeHtml(r.label)}</span>
+            <strong>${r.total}</strong>
+          </div>
+          <div class="sec-bar-track">
+            <div class="sec-bar-fill ${idx === 0 && r.total > 0 ? 'peak' : ''}" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+      })
+      .join('');
+
+    // 2. Male vs Female Pie Chart
+    const m = activeTotals.general.male;
+    const f = activeTotals.general.female;
+    const tot = m + f;
+    $('#genderRatioBadge').textContent = `Total: ${tot}`;
+
+    if (tot === 0) {
+      $('#genderPieChart').innerHTML = '<p class="helper-text">No attendance data to chart yet.</p>';
+      return;
+    }
+
+    const mPct = Math.round((m / tot) * 100);
+    const fPct = 100 - mPct;
+    const r = 54;
+    const c = 2 * Math.PI * r;
+    const mDash = (m / tot) * c;
+
+    $('#genderPieChart').innerHTML = `
+      <svg width="140" height="140" viewBox="0 0 140 140" aria-label="Male vs Female Pie Chart">
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#cf1e28" stroke-width="26" />
+        <circle cx="70" cy="70" r="${r}" fill="none" stroke="#1a3b72" stroke-width="26"
+          stroke-dasharray="${mDash.toFixed(2)} ${c.toFixed(2)}"
+          transform="rotate(-90 70 70)" />
+        <text x="70" y="75" text-anchor="middle" font-size="14" font-weight="700" fill="#0f1f3d">${tot}</text>
+      </svg>
+      <div class="pie-legend">
+        <div class="pie-legend-item">
+          <span class="pie-dot" style="background:#1a3b72;"></span>
+          <span><strong>Male:</strong> ${m} (${mPct}%)</span>
+        </div>
+        <div class="pie-legend-item">
+          <span class="pie-dot" style="background:#cf1e28;"></span>
+          <span><strong>Female:</strong> ${f} (${fPct}%)</span>
+        </div>
+      </div>
+    `;
   }
 
   function getSessionFrequencyList(filterSec) {
@@ -2041,6 +2109,8 @@
         type: 'altar',
         recordDate: $('#altarDateInput').value,
         phone: $('#altarPhone').value.trim(),
+        messageTaught: $('#altarMessage').value.trim(),
+        preacher: $('#altarPreacher').value.trim(),
         submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
       });
