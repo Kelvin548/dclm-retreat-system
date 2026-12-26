@@ -861,6 +861,8 @@
     let maxTotal = 0;
     let maxTitle = '';
 
+    const unlockedRows = renderAttendance._unlocked || (renderAttendance._unlocked = new Set());
+
     day.attendance.forEach((sess, idx) => {
       const m = sess.male === '' ? 0 : Number(sess.male);
       const f = sess.female === '' ? 0 : Number(sess.female);
@@ -871,18 +873,27 @@
         maxTitle = sess.title;
       }
 
+      const rowKey = `${activeSection}|${activeAttDay}|${idx}`;
+      const isEditing = unlockedRows.has(rowKey);
+      const dis = isEditing ? '' : 'disabled';
+
       const tr = document.createElement('tr');
+      if (isEditing) tr.classList.add('row-editing');
       tr.innerHTML = `
         <td>${idx + 1}</td>
         <td>
-          <input type="text" class="input-sm att-title-input" data-idx="${idx}" value="${escapeHtml(sess.title)}" />
+          <input type="text" class="input-sm att-title-input" data-idx="${idx}" value="${escapeHtml(sess.title)}" ${dis} />
           ${sess.topic ? `<div style="font-size:0.76rem;color:var(--muted);margin-top:3px;">${escapeHtml(sess.topic)}</div>` : ''}
         </td>
-        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="male" value="${sess.male}" placeholder="—" /></td>
-        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="female" value="${sess.female}" placeholder="—" /></td>
+        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="male" value="${sess.male}" placeholder="—" ${dis} /></td>
+        <td><input type="number" min="0" class="table-num-input att-num-input" data-idx="${idx}" data-field="female" value="${sess.female}" placeholder="—" ${dis} /></td>
         <td><strong class="att-row-total">${total === '' ? '—' : total}</strong></td>
-        <td><input type="text" class="input-sm att-preacher-input" data-idx="${idx}" value="${escapeHtml(sess.preacher || '')}" placeholder="Preacher name &amp; role" /></td>
-        <td><button type="button" class="btn btn-danger-outline btn-xs del-sess-btn" data-idx="${idx}">Remove</button></td>
+        <td><input type="text" class="input-sm att-preacher-input" data-idx="${idx}" value="${escapeHtml(sess.preacher || '')}" placeholder="—" ${dis} /></td>
+        <td>
+          <button type="button" class="btn ${isEditing ? 'btn-primary' : 'btn-outline'} btn-xs toggle-edit-sess-btn" data-idx="${idx}">
+            ${isEditing ? 'Save' : 'Edit'}
+          </button>
+        </td>
       `;
       tbody.appendChild(tr);
     });
@@ -964,14 +975,41 @@
       inp.addEventListener('change', (e) => savePreacher(e, true));
     });
 
-    $$('.del-sess-btn').forEach((btn) => {
+    const lockAndSaveRow = (idx) => {
+      const rowKey = `${activeSection}|${activeAttDay}|${idx}`;
+      unlockedRows.delete(rowKey);
+      const liveDay = getLiveAttendanceDay();
+      const s = liveDay.attendance[idx];
+      if (s) {
+        s.updatedAt = Date.now();
+        saveState(state);
+        patchSessionRowToCloud(activeSection, activeAttDay, idx, s);
+      }
+      renderAttendance();
+    };
+
+    $$('#attendanceTable tbody input').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          inp.blur();
+          lockAndSaveRow(Number(inp.dataset.idx));
+        }
+      });
+    });
+
+    $$('.toggle-edit-sess-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const liveDay = getLiveAttendanceDay();
-        const sess = liveDay.attendance[Number(btn.dataset.idx)];
-        if (!confirm(`Remove "${sess ? sess.title : 'this session'}" from this day's schedule?`)) return;
-        liveDay.attendance.splice(Number(btn.dataset.idx), 1);
-        persist('Activity removed');
-        renderAttendance();
+        const idx = Number(btn.dataset.idx);
+        const rowKey = `${activeSection}|${activeAttDay}|${idx}`;
+        if (unlockedRows.has(rowKey)) {
+          lockAndSaveRow(idx);
+        } else {
+          unlockedRows.add(rowKey);
+          renderAttendance();
+          const maleInp = $(`#attendanceTable tbody input.att-num-input[data-idx="${idx}"][data-field="male"]`);
+          if (maleInp) maleInp.focus();
+        }
       });
     });
   }

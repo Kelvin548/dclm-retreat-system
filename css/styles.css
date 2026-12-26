@@ -1006,6 +1006,26 @@ textarea:focus {
   flex-shrink: 0;
 }
 
+/* Locked vs Editing Daily Sessions Row */
+#attendanceTable input:disabled {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--text) !important;
+  cursor: default !important;
+  pointer-events: none;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+#attendanceTable input.att-title-input:disabled {
+  font-weight: 700;
+  color: var(--primary-dark) !important;
+}
+
+#attendanceTable tr.row-editing {
+  background: #eff6ff;
+}
+
 .table-num-input {
   width: 66px !important;
   padding: 4px 6px !important;
