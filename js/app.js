@@ -1429,6 +1429,24 @@
     if (!isHeadUsher && currentUser.section && currentUser.section !== 'all') {
       activeSection = currentUser.section;
     }
+
+    // Ensure the currently signed-in user is always registered in cloud users_by_id & local state
+    if (!Array.isArray(state.users)) state.users = [];
+    const existingIdx = state.users.findIndex(
+      (u) => u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase()
+    );
+    currentUser.lastActive = new Date().toISOString();
+    if (existingIdx === -1) {
+      state.users.push(currentUser);
+    } else {
+      state.users[existingIdx].lastActive = currentUser.lastActive;
+    }
+    if (!state.users_by_id) state.users_by_id = {};
+    if (currentUser.id) state.users_by_id[currentUser.id] = currentUser;
+    localStorage.setItem(SESSION_USER_KEY, JSON.stringify(currentUser));
+    saveState(state);
+    saveUserToCloud(currentUser);
+
     renderOverview();
   }
 
