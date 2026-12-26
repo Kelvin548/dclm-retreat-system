@@ -1346,6 +1346,40 @@
   }
 
   /* ---------------- Render: Observations ---------------- */
+  function getSectionObs(secId) {
+    if (!state.sectionObservations) state.sectionObservations = {};
+    if (!state.sectionObservations[secId]) state.sectionObservations[secId] = createEmptySectionObs();
+    return state.sectionObservations[secId];
+  }
+
+  async function patchSectionObsToCloud(secId, dayIdx) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url) return;
+    try {
+      const obs = getSectionObs(secId);
+      obs.updatedAt = Date.now();
+      await fetch(`${url}/retreatData/sectionObservations/${secId}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(obs)
+      });
+      if (typeof dayIdx === 'number') {
+        const d = state.sectionsData[secId][dayIdx];
+        await fetch(`${url}/retreatData/sectionsData/${secId}/${dayIdx}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            goodThings: d.goodThings || '',
+            challenges: d.challenges || ''
+          })
+        });
+      }
+      showToast('Observation saved to cloud');
+    } catch (err) {
+      console.error('Observation PATCH failed:', err);
+    }
+  }
+
   function renderObservations() {
     renderSectionPills('#obsSectionPills', activeSection, (secId) => {
       activeSection = secId;
@@ -1356,18 +1390,26 @@
       renderObservations();
     });
 
+    // Populate QR Code for sharing
+    const obsUrl = `${window.location.origin}${window.location.pathname}?mode=observe`;
+    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(obsUrl)}`;
+    if ($('#qrShareLinkInput')) $('#qrShareLinkInput').value = obsUrl;
+    if ($('#obsQrImage')) $('#obsQrImage').src = qrImgUrl;
+    if ($('#downloadQrBtn')) $('#downloadQrBtn').href = qrImgUrl;
+
     const day = state.sectionsData[activeSection][activeObsDay];
-    $('.current-obs-sec-text').textContent = getSectionShort(activeSection);
+    const secObs = getSectionObs(activeSection);
+    $$('.current-obs-sec-text').forEach((el) => (el.textContent = getSectionShort(activeSection)));
     $('.current-obs-day-text').textContent = `Day ${day.dayNumber}`;
     $('#obsGoodInput').value = day.goodThings || '';
     $('#obsChallengesInput').value = day.challenges || '';
 
-    $('#overallAchievements').value = state.overall.achievements || '';
-    $('#overallChallenges').value = state.overall.challenges || '';
-    $('#overallConclusion').value = state.overall.conclusion || '';
-    $('#overallRecommendations').value = state.overall.recommendations || '';
-    $('#genObsYouth').value = state.overall.genObsYouth || '';
-    $('#genObsService').value = state.overall.genObsService || '';
+    $('#overallAchievements').value = secObs.achievements || '';
+    $('#overallChallenges').value = secObs.challenges || '';
+    $('#overallConclusion').value = secObs.conclusion || '';
+    $('#overallRecommendations').value = secObs.recommendations || '';
+    $('#genObsYouth').value = secObs.genObsYouth || '';
+    $('#genObsService').value = secObs.genObsService || '';
   }
 
   /* ---------------- Render: Daily & 5-Day Reports ---------------- */
@@ -1533,6 +1575,22 @@
         <tbody>${freqRowsHtml}</tbody>
       </table>`;
 
+    let secObsReportHtml = '';
+    SECTIONS.forEach((s) => {
+      const o = getSectionObs(s.id);
+      const hasAny = o.achievements || o.challenges || o.conclusion || o.recommendations || o.genObsYouth || o.genObsService;
+      if (!hasAny) return;
+      secObsReportHtml += `
+        <h3 class="rep-section-title">${escapeHtml(s.label.toUpperCase())} — OBSERVATIONS &amp; SUMMARY</h3>
+        ${o.achievements ? `<p><strong>Achievements:</strong></p>${linesToHtmlList(o.achievements)}` : ''}
+        ${o.challenges ? `<p><strong>Challenges:</strong></p>${linesToHtmlList(o.challenges)}` : ''}
+        ${o.conclusion ? `<p><strong>Conclusion:</strong> ${escapeHtml(o.conclusion)}</p>` : ''}
+        ${o.recommendations ? `<p><strong>Recommendations:</strong></p>${linesToHtmlList(o.recommendations)}` : ''}
+        ${o.genObsYouth ? `<p><strong>Camp &amp; Auxiliary Performance:</strong> ${escapeHtml(o.genObsYouth)}</p>` : ''}
+        ${o.genObsService ? `<p><strong>Service, Food &amp; Security:</strong> ${escapeHtml(o.genObsService)}</p>` : ''}
+      `;
+    });
+
     $('#reportDocument').innerHTML = `
       <div class="rep-header">
         <h2>${escapeHtml(m.ministry)}</h2>
@@ -1550,22 +1608,7 @@
       <p>${escapeHtml(m.intro)}</p>
 
       ${sectionsHtml}
-
-      <h3 class="rep-section-title">Overall Achievements</h3>
-      ${linesToHtmlList(state.overall.achievements)}
-
-      <h3 class="rep-section-title">Overall Challenges</h3>
-      ${linesToHtmlList(state.overall.challenges)}
-
-      <h3 class="rep-section-title">Conclusion</h3>
-      <p>${escapeHtml(state.overall.conclusion)}</p>
-
-      <h3 class="rep-section-title">Recommendations</h3>
-      ${linesToHtmlList(state.overall.recommendations)}
-
-      <h3 class="rep-section-title">General Observation (Youth, Service &amp; Security)</h3>
-      <p><strong>Youth &amp; Auxiliary Performance:</strong> ${escapeHtml(state.overall.genObsYouth || 'None recorded.')}</p>
-      <p><strong>Service, Food &amp; Security:</strong> ${escapeHtml(state.overall.genObsService || 'None recorded.')}</p>
+      ${secObsReportHtml || '<p><em>No section observations submitted yet.</em></p>'}
     `;
   }
 
@@ -2181,11 +2224,13 @@
 
     $('#obsGoodInput').addEventListener('change', (e) => {
       state.sectionsData[activeSection][activeObsDay].goodThings = e.target.value;
-      persist();
+      saveState(state);
+      patchSectionObsToCloud(activeSection, activeObsDay);
     });
     $('#obsChallengesInput').addEventListener('change', (e) => {
       state.sectionsData[activeSection][activeObsDay].challenges = e.target.value;
-      persist();
+      saveState(state);
+      patchSectionObsToCloud(activeSection, activeObsDay);
     });
 
     ['overallAchievements', 'overallChallenges', 'overallConclusion', 'overallRecommendations', 'genObsYouth', 'genObsService'].forEach((id) => {
@@ -2198,10 +2243,72 @@
         genObsService: 'genObsService'
       };
       $(`#${id}`).addEventListener('change', (e) => {
-        state.overall[map[id]] = e.target.value;
-        persist();
+        const obs = getSectionObs(activeSection);
+        obs[map[id]] = e.target.value;
+        saveState(state);
+        patchSectionObsToCloud(activeSection);
       });
     });
+
+    if ($('#copyQrLinkBtn')) {
+      $('#copyQrLinkBtn').addEventListener('click', () => {
+        const inp = $('#qrShareLinkInput');
+        inp.select();
+        navigator.clipboard?.writeText(inp.value);
+        showToast('Observation QR link copied!');
+      });
+    }
+
+    if ($('#qrObserveForm')) {
+      $('#qrObserveForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secId = $('#qrObsSection').value;
+        const dayIdx = Number($('#qrObsDay').value) || 0;
+        const author = $('#qrObsAuthor').value.trim();
+        const tag = author ? `[${author}] ` : '';
+
+        const appendLine = (existing, incoming) => {
+          const clean = (incoming || '').trim();
+          if (!clean) return existing || '';
+          const entry = tag + clean;
+          return existing ? `${existing}\n${entry}` : entry;
+        };
+
+        const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+        if (url) {
+          try {
+            const res = await fetch(`${url}/retreatData.json`);
+            if (res.ok) {
+              const remote = await res.json();
+              if (remote && remote.sectionsData) state = mergeAppData(state, remote, true).merged;
+            }
+          } catch (_) {}
+        }
+
+        const day = state.sectionsData[secId][dayIdx];
+        day.goodThings = appendLine(day.goodThings, $('#qrObsGood').value);
+        day.challenges = appendLine(day.challenges, $('#qrObsChallenges').value);
+
+        const secObs = getSectionObs(secId);
+        secObs.achievements = appendLine(secObs.achievements, $('#qrObsAchievements').value);
+        secObs.challenges = appendLine(secObs.challenges, $('#qrObsOverallChallenges').value);
+        secObs.conclusion = appendLine(secObs.conclusion, $('#qrObsConclusion').value);
+        secObs.recommendations = appendLine(secObs.recommendations, $('#qrObsRecommendations').value);
+        secObs.genObsYouth = appendLine(secObs.genObsYouth, $('#qrObsGenYouth').value);
+        secObs.genObsService = appendLine(secObs.genObsService, $('#qrObsGenService').value);
+        secObs.updatedAt = Date.now();
+
+        saveState(state);
+        await patchSectionObsToCloud(secId, dayIdx);
+
+        e.target.reset();
+        $('#qrObsSection').value = secId;
+        $('#qrObsDay').value = String(dayIdx);
+        const st = $('#qrObsStatusMsg');
+        st.textContent = `Submitted successfully for ${getSectionLabel(secId)} (Day ${dayIdx + 1})! The Head Usher can now view it on their dashboard.`;
+        st.classList.remove('hidden');
+      });
+    }
 
     $('#printReportBtn').addEventListener('click', () => window.print());
     $('#downloadWordBtn').addEventListener('click', exportWordDoc);
@@ -2305,12 +2412,19 @@
   }
 
   // Init
+  const isObserveMode = new URLSearchParams(window.location.search).get('mode') === 'observe';
   bindEvents();
-  applyAuthSession();
+  if (isObserveMode) {
+    $('#authOverlay').classList.add('hidden');
+    $('#appShell').classList.add('hidden');
+    $('#qrObserveShell').classList.remove('hidden');
+  } else {
+    applyAuthSession();
+  }
   if (state.firebaseUrl) {
     pullFromCloud(true);
     setInterval(() => {
-      if (!document.hidden && !isUserEditingField() && !isCloudPushing && !pendingPushTimer) {
+      if (!isObserveMode && !document.hidden && !isUserEditingField() && !isCloudPushing && !pendingPushTimer) {
         pullFromCloud(true);
       }
     }, 30000);

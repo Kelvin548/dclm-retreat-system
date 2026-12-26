@@ -325,17 +325,30 @@ const DEFAULT_USERS = [
   }
 ];
 
+function createEmptySectionObs() {
+  return {
+    achievements: '',
+    challenges: '',
+    conclusion: '',
+    recommendations: '',
+    genObsYouth: '',
+    genObsService: ''
+  };
+}
+
 function createDefaultState() {
   const districts = [...DEFAULT_DISTRICTS];
   const sessions = [...DEFAULT_SESSIONS];
 
   const sectionsData = {};
+  const sectionObservations = {};
   SECTIONS.forEach((sec) => {
     sectionsData[sec.id] = createSectionDays(sec.id, districts);
+    sectionObservations[sec.id] = createEmptySectionObs();
   });
 
   return {
-    version: 5,
+    version: 6,
     firebaseUrl: DEFAULT_FIREBASE_URL,
     users: [...DEFAULT_USERS],
     meta: {
@@ -353,17 +366,8 @@ function createDefaultState() {
     districts,
     defaultSessions: sessions,
     sectionsData,
-    overall: {
-      achievements:
-        'Proper registration of members, visitors, and workers across all sections\nAccurate attendance, altar call, and water baptism records for all five days\nOrderly participation throughout the program\nProgram ended successfully with positive spiritual impact',
-      challenges: '',
-      conclusion:
-        'In conclusion, the five-day program was successful despite a few challenges. Attendance and registration were properly managed, and accurate records were kept throughout the program.',
-      recommendations:
-        'Emphasize punctuality to participants\nContinue using digital registration for faster compilation',
-      genObsYouth: '',
-      genObsService: ''
-    }
+    sectionObservations,
+    overall: createEmptySectionObs()
   };
 }
 
@@ -380,6 +384,12 @@ function loadState() {
     }
     if (!Array.isArray(parsed.users) || !parsed.users.length) {
       parsed.users = [...DEFAULT_USERS];
+    }
+    if (!parsed.sectionObservations) {
+      parsed.sectionObservations = {};
+      SECTIONS.forEach((s) => {
+        parsed.sectionObservations[s.id] = createEmptySectionObs();
+      });
     }
     return parsed;
   } catch (err) {
@@ -431,7 +441,19 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
     if (u && u.id) merged.users_by_id[u.id] = u;
   });
 
+  if (!merged.sectionObservations) merged.sectionObservations = {};
   SECTIONS.forEach((sec) => {
+    if (!merged.sectionObservations[sec.id]) merged.sectionObservations[sec.id] = createEmptySectionObs();
+    const incObs = incoming.sectionObservations && incoming.sectionObservations[sec.id];
+    if (incObs) {
+      const curObs = merged.sectionObservations[sec.id];
+      const incTs = Number(incObs.updatedAt || 0);
+      const curTs = Number(curObs.updatedAt || 0);
+      if (preferIncoming ? incTs >= curTs : incTs > curTs) {
+        merged.sectionObservations[sec.id] = { ...curObs, ...incObs };
+      }
+    }
+
     const curDays = merged.sectionsData[sec.id] || [];
     const incDays = incoming.sectionsData[sec.id] || [];
 

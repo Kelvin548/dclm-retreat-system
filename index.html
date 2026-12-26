@@ -7,6 +7,84 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <!-- Public QR Observation Form (?mode=observe) -->
+  <div class="auth-overlay hidden" id="qrObserveShell">
+    <div class="auth-card" style="max-width:620px;">
+      <div class="auth-header">
+        <img src="assets/logo.png" alt="DCLM Logo" class="auth-logo" />
+        <div>
+          <h2>Section Observation &amp; Report Form</h2>
+          <p>DCLM Mampong Division • 2026 December Retreat</p>
+        </div>
+      </div>
+      <form id="qrObserveForm" class="form-stack">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qrObsSection">Your Section *</label>
+            <select id="qrObsSection" required>
+              <option value="youth">Youth Section</option>
+              <option value="campus">Campus Section</option>
+              <option value="children">Children's Section</option>
+              <option value="adult">Adult Section</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="qrObsDay">Program Day *</label>
+            <select id="qrObsDay" required>
+              <option value="0">Day 1 (Thu, Dec. 24)</option>
+              <option value="1">Day 2 (Fri, Dec. 25)</option>
+              <option value="2">Day 3 (Sat, Dec. 26)</option>
+              <option value="3">Day 4 (Sun, Dec. 27)</option>
+              <option value="4">Day 5 (Mon, Dec. 28)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="qrObsAuthor">Your Name &amp; Role (Optional)</label>
+          <input type="text" id="qrObsAuthor" placeholder="e.g. Bro. Isaac (Campus Coordinator)" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qrObsGood">Good Things Observed (this day)</label>
+            <textarea id="qrObsGood" rows="3" placeholder="What went well today..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="qrObsChallenges">Challenges Observed (this day)</label>
+            <textarea id="qrObsChallenges" rows="3" placeholder="Any challenges encountered today..."></textarea>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="qrObsAchievements">Section Overall Achievements</label>
+          <textarea id="qrObsAchievements" rows="2" placeholder="Key achievements in your section..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="qrObsOverallChallenges">Section Overall Challenges</label>
+          <textarea id="qrObsOverallChallenges" rows="2" placeholder="Overall challenges in your section..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="qrObsConclusion">Conclusion</label>
+          <textarea id="qrObsConclusion" rows="2" placeholder="Your section's conclusion..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="qrObsRecommendations">Recommendations</label>
+          <textarea id="qrObsRecommendations" rows="2" placeholder="Suggestions for improvement..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qrObsGenYouth">General Observation (Camp &amp; Auxiliary)</label>
+            <textarea id="qrObsGenYouth" rows="2" placeholder="Preachers, choristers, teachers, orderliness..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="qrObsGenService">Service / Food &amp; Security</label>
+            <textarea id="qrObsGenService" rows="2" placeholder="Food timing, porridge, security..."></textarea>
+          </div>
+        </div>
+        <div id="qrObsStatusMsg" class="status-banner hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block">Submit Observation to Head Usher Dashboard</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Login / Register Gate -->
   <div class="auth-overlay" id="authOverlay">
     <div class="auth-card">
@@ -834,6 +912,26 @@
 
         <!-- Tab: Notes & Preachers -->
         <section class="tab-panel" id="tab-observations">
+          <div class="card head-usher-only" id="obsQrCard">
+            <div class="two-col-grid" style="align-items:center;">
+              <div>
+                <h3>Share QR Code for Section Observations</h3>
+                <p class="helper-text">
+                  Share this QR code (or link) with section leaders in <strong>Youth</strong>, <strong>Campus</strong>, <strong>Children</strong>, and <strong>Adult</strong>.
+                  They scan it on their phone, select their section, and submit their daily observations, challenges, conclusions, and recommendations directly to your dashboard—where you can review and edit them.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                  <input type="text" id="qrShareLinkInput" class="input-sm" readonly style="flex:1;min-width:220px;" />
+                  <button type="button" class="btn btn-outline btn-sm" id="copyQrLinkBtn">Copy Link</button>
+                  <a id="downloadQrBtn" class="btn btn-primary btn-sm" download="retreat-observation-qr.png" target="_blank" rel="noopener">Open / Save QR</a>
+                </div>
+              </div>
+              <div style="text-align:center;">
+                <img id="obsQrImage" alt="QR Code for Section Observations" style="width:170px;height:170px;border:1px solid var(--border);border-radius:10px;padding:6px;background:#fff;" />
+              </div>
+            </div>
+          </div>
+
           <div class="section-bar card">
             <span class="day-bar-label">Section:</span>
             <div class="section-pills" id="obsSectionPills"></div>
@@ -862,10 +960,10 @@
             </div>
 
             <div class="card">
-              <h3>Overall Program Summary &amp; General Observations</h3>
+              <h3>Section Program Summary (<span class="current-obs-sec-text">Youth</span>)</h3>
               <div class="form-stack">
                 <div class="form-group">
-                  <label for="overallAchievements">Overall Achievements (one per line)</label>
+                  <label for="overallAchievements">Achievements (one per line)</label>
                   <textarea id="overallAchievements" rows="3"></textarea>
                 </div>
                 <div class="form-group">
@@ -885,7 +983,7 @@
           </div>
 
           <div class="card">
-            <h3>General Observation (Youth Camp, Service/Food, Security)</h3>
+            <h3>General Observation (<span class="current-obs-sec-text">Youth</span> — Camp, Service/Food, Security)</h3>
             <div class="two-col-grid">
               <div class="form-group">
                 <label for="genObsYouth">General Youth &amp; Auxiliary Performance</label>
