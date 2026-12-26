@@ -789,10 +789,10 @@
                     <th>Full Name</th>
                     <th>Gender</th>
                     <th>District</th>
+                    <th>Location</th>
                     <th>Category</th>
-                    <th>Altar Call</th>
-                    <th>Baptism</th>
                     <th>Phone</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -1054,6 +1054,81 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Edit Participant Modal -->
+  <div class="modal-backdrop hidden" id="editPartModal">
+    <div class="modal-card">
+      <div class="card-header-row">
+        <h3>Edit Participant Record</h3>
+        <button type="button" class="icon-btn" id="closeEditModalBtn" aria-label="Close">&times;</button>
+      </div>
+      <form id="editParticipantForm" class="form-stack">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editPartSection">Section *</label>
+            <select id="editPartSection" required>
+              <option value="youth">Youth Section</option>
+              <option value="campus">Campus Section</option>
+              <option value="children">Children's Section</option>
+              <option value="adult">Adult Section</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editPartDay">Program Day *</label>
+            <select id="editPartDay" required>
+              <option value="0">Day 1 (Thu, Dec. 24)</option>
+              <option value="1">Day 2 (Fri, Dec. 25)</option>
+              <option value="2">Day 3 (Sat, Dec. 26)</option>
+              <option value="3">Day 4 (Sun, Dec. 27)</option>
+              <option value="4">Day 5 (Mon, Dec. 28)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editPartName">Full Name *</label>
+            <input type="text" id="editPartName" required />
+          </div>
+          <div class="form-group">
+            <label for="editPartGender">Gender *</label>
+            <select id="editPartGender" required>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editPartDistrict">District *</label>
+            <select id="editPartDistrict" required></select>
+          </div>
+          <div class="form-group">
+            <label for="editPartSubLocation">Location (Optional)</label>
+            <input type="text" id="editPartSubLocation" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editPartRole">Category *</label>
+            <select id="editPartRole" required>
+              <option value="member">Member</option>
+              <option value="visitor">Visitor / New Comer</option>
+              <option value="worker">Worker / Leader (Also counted as Member)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editPartPhone">Phone (Optional)</label>
+            <input type="tel" id="editPartPhone" />
+          </div>
+        </div>
+        <div id="editPartErrorMsg" class="status-banner error-banner hidden"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px;">
+          <button type="button" class="btn btn-outline" id="cancelEditModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
     </div>
   </div>
 

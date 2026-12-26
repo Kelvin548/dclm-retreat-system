@@ -680,10 +680,19 @@
         <td>${escapeHtml(p.subLocation || '—')}</td>
         <td>${roleLabels[p.role] || 'Member'}</td>
         <td>${escapeHtml(p.phone || '—')}</td>
-        <td><button type="button" class="btn btn-danger-outline btn-xs delete-part-btn" data-id="${escapeHtml(p.id)}">Remove</button></td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-xs edit-part-btn" data-sec="${escapeHtml(activeSection)}" data-day="${activeRegDay}" data-id="${escapeHtml(p.id)}">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-xs delete-part-btn" data-id="${escapeHtml(p.id)}">Remove</button>
+        </td>
       </tr>`
       )
       .join('');
+
+    $$('.edit-part-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openEditParticipantModal(btn.dataset.sec, Number(btn.dataset.day), btn.dataset.id);
+      });
+    });
 
     $$('.delete-part-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1156,12 +1165,12 @@
           ) {
             return;
           }
-          rows.push({ secShort: getSectionShort(secId), dayNumber: day.dayNumber, p });
+          rows.push({ secId, secShort: getSectionShort(secId), dayIdx: day.dayNumber - 1, dayNumber: day.dayNumber, p });
         });
       });
     });
 
-    const roleLabels = { member: 'Member (A)', visitor: 'Visitor/NC (B)', worker: 'Worker/Leader (C)' };
+    const roleLabels = { member: 'Member', visitor: 'Visitor / New Comer', worker: 'Worker / Leader' };
     const tbody = $('#masterParticipantsTable tbody');
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted)">No matching participant records found.</td></tr>';
@@ -1178,13 +1187,94 @@
         <td><strong>${escapeHtml(r.p.name)}</strong></td>
         <td>${r.p.gender === 'female' ? 'Female' : 'Male'}</td>
         <td>${escapeHtml(r.p.district)}</td>
-        <td>${roleLabels[r.p.role] || 'Member (A)'}</td>
-        <td>${r.p.altarCall ? 'Yes' : '—'}</td>
-        <td>${r.p.waterBaptism ? 'Yes' : '—'}</td>
+        <td>${escapeHtml(r.p.subLocation || '—')}</td>
+        <td>${roleLabels[r.p.role] || 'Member'}</td>
         <td>${escapeHtml(r.p.phone || '—')}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-xs master-edit-btn" data-sec="${escapeHtml(r.secId)}" data-day="${r.dayIdx}" data-id="${escapeHtml(r.p.id)}">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-xs master-del-btn" data-sec="${escapeHtml(r.secId)}" data-day="${r.dayIdx}" data-id="${escapeHtml(r.p.id)}">Remove</button>
+        </td>
       </tr>`
       )
       .join('');
+
+    $$('.master-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openEditParticipantModal(btn.dataset.sec, Number(btn.dataset.day), btn.dataset.id);
+      });
+    });
+
+    $$('.master-del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = state.sectionsData[btn.dataset.sec][Number(btn.dataset.day)];
+        if (!d) return;
+        d.participants = (d.participants || []).filter((x) => x.id !== btn.dataset.id);
+        persist('Participant removed');
+        renderResults();
+      });
+    });
+  }
+
+  /* ---------------- Duplicate Check & Edit Participant Modal ---------------- */
+  function normalizeField(v) {
+    return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function findExactDuplicateParticipant(candidate, excludeId = null) {
+    const cName = normalizeField(candidate.name);
+    const cGender = normalizeField(candidate.gender);
+    const cDist = normalizeField(candidate.district);
+    const cLoc = normalizeField(candidate.subLocation);
+    const cRole = normalizeField(candidate.role);
+    const cPhone = normalizeField(candidate.phone);
+
+    for (const sec of SECTIONS) {
+      const days = state.sectionsData[sec.id] || [];
+      for (const d of days) {
+        for (const p of d.participants || []) {
+          if (excludeId && p.id === excludeId) continue;
+          if (
+            normalizeField(p.name) === cName &&
+            normalizeField(p.gender) === cGender &&
+            normalizeField(p.district) === cDist &&
+            normalizeField(p.subLocation) === cLoc &&
+            normalizeField(p.role) === cRole &&
+            normalizeField(p.phone) === cPhone
+          ) {
+            return { section: sec.label, dayNumber: d.dayNumber, participant: p };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  let editingPartRef = null;
+
+  function openEditParticipantModal(secId, dayIdx, partId) {
+    const day = state.sectionsData[secId] && state.sectionsData[secId][dayIdx];
+    const p = day && (day.participants || []).find((x) => x.id === partId);
+    if (!p) return;
+
+    editingPartRef = { secId, dayIdx, partId };
+    $('#editPartDistrict').innerHTML = state.districts
+      .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
+      .join('');
+    $('#editPartSection').value = secId;
+    $('#editPartDay').value = String(dayIdx);
+    $('#editPartName').value = p.name || '';
+    $('#editPartGender').value = p.gender || 'male';
+    $('#editPartDistrict').value = p.district || state.districts[0];
+    $('#editPartSubLocation').value = p.subLocation || '';
+    $('#editPartRole').value = p.role || 'member';
+    $('#editPartPhone').value = p.phone || '';
+    $('#editPartErrorMsg').classList.add('hidden');
+    $('#editPartModal').classList.remove('hidden');
+  }
+
+  function closeEditParticipantModal() {
+    editingPartRef = null;
+    $('#editPartModal').classList.add('hidden');
   }
 
   /* ---------------- Render: Observations ---------------- */
@@ -1833,21 +1923,31 @@
       renderRegistration();
     });
 
-    // Add participant -> auto-updates Headcount (Step B)
+    // Add participant -> 100% duplicate check + auto-updates Headcount (Step B)
     $('#participantForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#partName').value.trim();
       if (!name) return;
 
-      const day = state.sectionsData[activeSection][activeRegDay];
-      day.participants.unshift({
-        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      const candidate = {
         name,
         gender: $('#partGender').value,
         district: $('#partDistrict').value,
         subLocation: $('#partSubLocation').value.trim(),
         role: $('#partRole').value,
-        phone: $('#partPhone').value.trim(),
+        phone: $('#partPhone').value.trim()
+      };
+
+      const dup = findExactDuplicateParticipant(candidate);
+      if (dup) {
+        alert(`Duplicate Error: This record already exists!\n\nName: ${candidate.name}\nFound in: ${dup.section} • Day ${dup.dayNumber}`);
+        return;
+      }
+
+      const day = state.sectionsData[activeSection][activeRegDay];
+      day.participants.unshift({
+        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        ...candidate,
         notes: '',
         submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
@@ -1863,6 +1963,57 @@
       const hcCard = $('#headcountStageCard');
       hcCard.style.boxShadow = '0 0 0 3px rgba(29, 78, 216, 0.35)';
       setTimeout(() => (hcCard.style.boxShadow = ''), 900);
+    });
+
+    // Edit Participant Modal handlers
+    $('#closeEditModalBtn').addEventListener('click', closeEditParticipantModal);
+    $('#cancelEditModalBtn').addEventListener('click', closeEditParticipantModal);
+    $('#editParticipantForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!editingPartRef) return;
+      const errEl = $('#editPartErrorMsg');
+      errEl.classList.add('hidden');
+
+      const newSec = $('#editPartSection').value;
+      const newDayIdx = Number($('#editPartDay').value);
+      const updated = {
+        name: $('#editPartName').value.trim(),
+        gender: $('#editPartGender').value,
+        district: $('#editPartDistrict').value,
+        subLocation: $('#editPartSubLocation').value.trim(),
+        role: $('#editPartRole').value,
+        phone: $('#editPartPhone').value.trim()
+      };
+      if (!updated.name) return;
+
+      const dup = findExactDuplicateParticipant(updated, editingPartRef.partId);
+      if (dup) {
+        errEl.textContent = `This record already exists in ${dup.section} • Day ${dup.dayNumber}.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const oldDay = state.sectionsData[editingPartRef.secId][editingPartRef.dayIdx];
+      const idx = (oldDay.participants || []).findIndex((x) => x.id === editingPartRef.partId);
+      if (idx === -1) {
+        closeEditParticipantModal();
+        return;
+      }
+      const existingObj = oldDay.participants[idx];
+      const mergedObj = { ...existingObj, ...updated, updatedAt: new Date().toISOString() };
+
+      if (newSec === editingPartRef.secId && newDayIdx === editingPartRef.dayIdx) {
+        oldDay.participants[idx] = mergedObj;
+      } else {
+        oldDay.participants.splice(idx, 1);
+        const targetDay = state.sectionsData[newSec][newDayIdx];
+        if (!Array.isArray(targetDay.participants)) targetDay.participants = [];
+        targetDay.participants.unshift(mergedObj);
+      }
+
+      closeEditParticipantModal();
+      persist(`Updated record for ${mergedObj.name}`);
+      refreshCurrentView();
     });
 
     // Auto-fill date when Altar Call / Baptism program day changes
