@@ -2259,6 +2259,39 @@
       });
     }
 
+    if ($('#printQrBtn')) {
+      $('#printQrBtn').addEventListener('click', () => {
+        const obsUrl = $('#qrShareLinkInput').value;
+        const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=${encodeURIComponent(obsUrl)}`;
+        const w = window.open('', '_blank', 'width=700,height=820');
+        if (!w) {
+          alert('Please allow pop-ups to print the QR poster.');
+          return;
+        }
+        w.document.write(`<!DOCTYPE html>
+          <html><head><title>Print Observation QR Code</title>
+          <style>
+            body { font-family: 'Segoe UI', Arial, sans-serif; text-align: center; padding: 40px 24px; color: #0f1f3d; }
+            .box { border: 3px solid #1a3b72; border-radius: 18px; padding: 32px 24px; max-width: 520px; margin: 0 auto; }
+            h1 { margin: 8px 0 4px; font-size: 22px; color: #112c54; }
+            h2 { margin: 0 0 18px; font-size: 16px; color: #cf1e28; }
+            img.qr { width: 320px; height: 320px; margin: 12px 0; border: 1px solid #cbd5e1; padding: 10px; border-radius: 12px; }
+            p { font-size: 14px; color: #334155; line-height: 1.5; }
+            .url { font-size: 12px; color: #64748b; word-break: break-all; margin-top: 12px; }
+          </style></head>
+          <body>
+            <div class="box">
+              <h1>DEEPER CHRISTIAN LIFE MINISTRY</h1>
+              <h2>MAMPONG DIVISION • 2026 DECEMBER RETREAT</h2>
+              <p><strong>SECTION LEADERS OBSERVATION PORTAL</strong><br/>Scan this QR code with your phone camera to select your section (<strong>Youth, Campus, Children, or Adult</strong>) and submit daily observations, challenges, conclusions &amp; recommendations.</p>
+              <img class="qr" src="${qrImgUrl}" onload="setTimeout(() => window.print(), 300)" />
+              <div class="url">${obsUrl}</div>
+            </div>
+          </body></html>`);
+        w.document.close();
+      });
+    }
+
     if ($('#qrObserveForm')) {
       $('#qrObserveForm').addEventListener('submit', async (e) => {
         e.preventDefault();
