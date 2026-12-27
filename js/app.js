@@ -74,6 +74,16 @@
     );
   }
 
+  function cleanStateForFirebase(rawState) {
+    const copy = JSON.parse(JSON.stringify(rawState));
+    SECTIONS.forEach((sec) => {
+      (copy.sectionsData[sec.id] || []).forEach((d) => {
+        if (d && 'manualCounts' in d) delete d.manualCounts;
+      });
+    });
+    return copy;
+  }
+
   async function pushToCloud(silent = false) {
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) return;
@@ -97,10 +107,11 @@
         }
       }
 
+      const payload = cleanStateForFirebase(state);
       const res = await fetch(`${url}/retreatData.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
+        body: JSON.stringify(payload)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       pushedKeys.forEach((k) => dirtySessionFields.delete(k));
@@ -108,8 +119,14 @@
       if (!silent) showToast('Synced successfully to shared cloud database!');
     } catch (err) {
       console.error('Cloud push failed:', err);
-      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Sync failed (offline)';
-      showToast('Not connected to the internet — saved locally. Click Sync when back online.', true);
+      const isOfflineErr = !navigator.onLine || err instanceof TypeError;
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = isOfflineErr ? 'Sync failed (offline)' : 'Sync error';
+      showToast(
+        isOfflineErr
+          ? 'Not connected to the internet — saved locally. Click Sync when back online.'
+          : `Cloud save error (${err.message}) — saved locally.`,
+        true
+      );
     } finally {
       isCloudPushing = false;
     }
@@ -161,7 +178,13 @@
     } catch (err) {
       console.error('Cloud pull failed:', err);
       if (!silent) {
-        showToast('Sync not successful: You are not connected to the internet.', true);
+        const isOfflineErr = !navigator.onLine || err instanceof TypeError;
+        showToast(
+          isOfflineErr
+            ? 'Sync not successful: You are not connected to the internet.'
+            : `Sync error (${err.message}). Please try again.`,
+          true
+        );
       }
     } finally {
       if (syncBtn) {
@@ -695,6 +718,7 @@
         if (!day.headcounts) day.headcounts = {};
         if (!day.headcounts[cat]) day.headcounts[cat] = { male: 0, female: 0 };
         day.headcounts[cat][field] = Math.max(0, parseInt(e.target.value || '0', 10));
+        day.headcountsUpdatedAt = Date.now();
         persist();
         renderDayHeadcountTable();
       });

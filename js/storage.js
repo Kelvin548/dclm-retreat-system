@@ -479,15 +479,24 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
         }
       });
 
-      // Merge headcounts (take higher/non-zero)
+      // Merge headcounts (use headcountsUpdatedAt when available, otherwise take higher/non-zero)
       if (incDay.headcounts) {
+        const incHcTs = Number(incDay.headcountsUpdatedAt || 0);
+        const curHcTs = Number(curDay.headcountsUpdatedAt || 0);
+        const takeIncHc = preferIncoming ? incHcTs >= curHcTs : incHcTs > curHcTs;
         ['members', 'visitors', 'workers', 'altarCall', 'waterBaptism'].forEach((k) => {
           const curH = curDay.headcounts[k] || { male: 0, female: 0 };
           const incH = incDay.headcounts[k] || { male: 0, female: 0 };
-          if ((curH.male || 0) === 0 && (incH.male || 0) > 0) curH.male = incH.male;
-          if ((curH.female || 0) === 0 && (incH.female || 0) > 0) curH.female = incH.female;
+          if (takeIncHc && incHcTs > 0) {
+            curH.male = Number(incH.male) || 0;
+            curH.female = Number(incH.female) || 0;
+          } else {
+            if ((curH.male || 0) === 0 && (incH.male || 0) > 0) curH.male = incH.male;
+            if ((curH.female || 0) === 0 && (incH.female || 0) > 0) curH.female = incH.female;
+          }
           curDay.headcounts[k] = curH;
         });
+        if (incHcTs > curHcTs) curDay.headcountsUpdatedAt = incHcTs;
       }
 
       // Attendance (merge by id/title with updatedAt timestamp so out-of-order responses never regress counts)
