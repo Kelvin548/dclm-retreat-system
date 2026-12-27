@@ -19,12 +19,13 @@
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
-  function showToast(msg) {
+  function showToast(msg, isError = false) {
     const t = $('#toast');
     t.textContent = msg;
+    t.classList.toggle('toast-error', Boolean(isError));
     t.classList.add('show');
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    t._timer = setTimeout(() => t.classList.remove('show'), isError ? 4500 : 2800);
   }
 
   function escapeHtml(str) {
@@ -76,11 +77,16 @@
   async function pushToCloud(silent = false) {
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) return;
+    if (!navigator.onLine) {
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Offline (saved locally)';
+      showToast('No internet connection! Connect to Wi-Fi and click Sync to upload.', true);
+      return;
+    }
     isCloudPushing = true;
     const pushedKeys = new Set(dirtySessionFields);
     try {
       // Pull & merge latest cloud data first so simultaneous leaders never overwrite each other
-      const getRes = await fetch(`${url}/retreatData.json`);
+      const getRes = await fetch(`${url}/retreatData.json?t=${Date.now()}`, { cache: 'no-store' });
       if (getRes.ok) {
         const remote = await getRes.json();
         if (remote && remote.sectionsData) {
@@ -99,11 +105,11 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       pushedKeys.forEach((k) => dirtySessionFields.delete(k));
       if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
-      if (!silent) showToast('Synced to shared cloud database');
+      if (!silent) showToast('Synced successfully to shared cloud database!');
     } catch (err) {
       console.error('Cloud push failed:', err);
-      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Sync error (saved locally)';
-      showToast('Cloud sync error — changes kept locally');
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Sync failed (offline)';
+      showToast('Not connected to the internet — saved locally. Click Sync when back online.', true);
     } finally {
       isCloudPushing = false;
     }
@@ -112,10 +118,21 @@
   async function pullFromCloud(silent = false) {
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) {
-      if (!silent) showToast('Enter a Firebase URL in Cloud Sync & Merge first');
+      if (!silent) showToast('Enter a Firebase URL in Cloud Sync & Merge first', true);
       return;
     }
     if (silent && (isCloudPushing || pendingPushTimer || Object.keys(persistSessionRow._timers).length > 0)) return;
+    if (!navigator.onLine) {
+      if (!silent) showToast('Sync failed: You are not connected to the internet (Wi-Fi is off).', true);
+      return;
+    }
+
+    const syncBtn = !silent ? $('#quickSyncBtn') : null;
+    if (syncBtn) {
+      syncBtn.classList.add('is-syncing');
+      syncBtn.textContent = 'Syncing...';
+    }
+
     try {
       const res = await fetch(`${url}/retreatData.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -126,7 +143,13 @@
         state = merged;
         saveState(state);
         if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Pulled from Cloud';
-        if (!silent) showToast(`Synced! Merged ${addedParticipants} new participant(s)`);
+        if (!silent) {
+          showToast(
+            addedParticipants > 0
+              ? `Synced successfully! Merged ${addedParticipants} new record(s).`
+              : 'Synced successfully! Everything is up to date.'
+          );
+        }
         // Never wipe/re-render inputs while the user is actively typing in a field
         if (!silent || !isUserEditingField()) {
           refreshCurrentView();
@@ -137,7 +160,14 @@
       }
     } catch (err) {
       console.error('Cloud pull failed:', err);
-      if (!silent) alert('Could not connect to Firebase URL: ' + err.message);
+      if (!silent) {
+        showToast('Sync not successful: You are not connected to the internet.', true);
+      }
+    } finally {
+      if (syncBtn) {
+        syncBtn.classList.remove('is-syncing');
+        syncBtn.textContent = 'Sync';
+      }
     }
   }
 
@@ -210,6 +240,10 @@
     saveState(state);
     if ($('#saveIndicator')) {
       $('#saveIndicator').textContent = state.firebaseUrl ? 'Saving & syncing...' : 'Saved locally';
+    }
+    if (state.firebaseUrl && !navigator.onLine) {
+      showToast('You are not connected to the internet! Saved locally — click Sync when online.', true);
+      return;
     }
     if (msg) showToast(msg);
     if (state.firebaseUrl) {
@@ -2143,7 +2177,14 @@
     $('#closeSidebarBtn').addEventListener('click', () => $('#sidebar').classList.remove('open'));
 
     $('#quickExportBtn').addEventListener('click', exportJson);
-    $('#quickSyncBtn').addEventListener('click', () => pullFromCloud(false));
+    $('#quickSyncBtn').addEventListener('click', async () => {
+      if (!navigator.onLine) {
+        showToast('Sync not successful: You are not connected to the internet.', true);
+        return;
+      }
+      await pushToCloud(true);
+      await pullFromCloud(false);
+    });
 
     $('#flyerUploadInput').addEventListener('change', (e) => {
       const file = e.target.files[0];

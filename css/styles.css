@@ -1126,6 +1126,31 @@ textarea:focus {
   transform: translateY(0);
 }
 
+.toast.toast-error {
+  background: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.btn.is-syncing {
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.btn.is-syncing::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  display: inline-block;
+  animation: spinSync 0.7s linear infinite;
+}
+
+@keyframes spinSync {
+  to { transform: rotate(360deg); }
+}
+
 /* Official Report Document */
 .report-toolbar {
   display: flex;
