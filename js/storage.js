@@ -253,8 +253,7 @@ const PROGRAMME_2026_BY_SECTION = {
       dayName: 'THURSDAY, 24TH DECEMBER',
       dateLabel: 'Thu, Dec. 24',
       sessions: [
-        { title: 'EVENING MESSAGE', topic: 'Welcome Message' },
-        { title: 'REVIVAL SESSION', topic: 'Jesus, the perfect Saviour of perishing sinners' }
+        { title: 'EVENING MESSAGE', topic: 'Welcome Message' }
       ]
     },
     {
@@ -529,6 +528,12 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
         const orderMap = new Map();
         incDay.attendance.forEach((s, idx) => {
           orderMap.set(s.id || s.title.toLowerCase(), idx);
+        });
+        // Remove empty local sessions that were deleted from the shared schedule
+        curDay.attendance = curDay.attendance.filter((s) => {
+          const k = s.id || s.title.toLowerCase();
+          if (orderMap.has(k)) return true;
+          return s.male !== '' || s.female !== '' || (s.preacher && s.preacher.trim());
         });
         curDay.attendance.sort((a, b) => {
           const ka = a.id || a.title.toLowerCase();
