@@ -494,10 +494,35 @@
     $('#topbarSubtitle').textContent = `${m.ministry} • ${m.division}`;
 
     const img = $('#flyerImage');
+    const vid = $('#flyerVideo');
     const ph = $('#flyerPlaceholder');
     img.src = state.flyerDataUrl || 'assets/flyer.jpg';
-    img.classList.remove('hidden');
     ph.classList.add('hidden');
+    if (vid && !vid._loopBound) {
+      vid._loopBound = true;
+      const showVideo = () => {
+        img.classList.add('hidden');
+        vid.classList.remove('hidden');
+        vid.currentTime = 0;
+        vid.play().catch(() => {
+          // If autoplay is blocked, show flyer image cleanly
+          vid.classList.add('hidden');
+          img.classList.remove('hidden');
+        });
+      };
+      const showFlyerThenVideo = () => {
+        vid.classList.add('hidden');
+        img.classList.remove('hidden');
+        clearTimeout(vid._flyerTimer);
+        vid._flyerTimer = setTimeout(showVideo, 5000);
+      };
+      vid.addEventListener('ended', showFlyerThenVideo);
+      vid.addEventListener('error', () => {
+        vid.classList.add('hidden');
+        img.classList.remove('hidden');
+      });
+      showVideo();
+    }
 
     const all = computeAllSectionsSummary();
     const gt = all.grandTotals;
