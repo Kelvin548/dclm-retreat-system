@@ -1111,8 +1111,73 @@
     `;
 
     renderResultsCharts(all, totals);
+    renderFiveDayBarChart();
     renderSessionFrequencyTable();
     renderMasterParticipants();
+  }
+
+  function renderFiveDayBarChart() {
+    const targetSections = activeResultsFilter === 'all' ? SECTIONS.map((s) => s.id) : [activeResultsFilter];
+    const dayStats = PROGRAMME_2026_DAYS.map((def, dIdx) => {
+      let peakSessionTotal = 0;
+      let peakSessionName = '';
+      let regTotal = 0;
+
+      if (activeResultsFilter === 'all') {
+        // Sum each day's highest session across sections, or take combined session totals
+        targetSections.forEach((secId) => {
+          const day = state.sectionsData[secId] && state.sectionsData[secId][dIdx];
+          if (!day) return;
+          regTotal += computeDayHeadcounts(day).general.total;
+          let secMax = 0;
+          (day.attendance || []).forEach((s) => {
+            const tot = (s.male === '' ? 0 : Number(s.male)) + (s.female === '' ? 0 : Number(s.female));
+            if (tot > secMax) secMax = tot;
+          });
+          peakSessionTotal += secMax;
+        });
+      } else {
+        const day = state.sectionsData[activeResultsFilter] && state.sectionsData[activeResultsFilter][dIdx];
+        if (day) {
+          regTotal = computeDayHeadcounts(day).general.total;
+          (day.attendance || []).forEach((s) => {
+            const tot = (s.male === '' ? 0 : Number(s.male)) + (s.female === '' ? 0 : Number(s.female));
+            if (tot > peakSessionTotal) {
+              peakSessionTotal = tot;
+              peakSessionName = s.title;
+            }
+          });
+        }
+      }
+
+      const value = peakSessionTotal > 0 ? peakSessionTotal : regTotal;
+      return {
+        dayLabel: `Day ${dIdx + 1}`,
+        dateLabel: def.dateLabel,
+        value,
+        subLabel: peakSessionTotal > 0 ? (peakSessionName || 'Session Peak') : (regTotal > 0 ? 'Registered' : '—')
+      };
+    });
+
+    const maxVal = Math.max(...dayStats.map((d) => d.value), 1);
+    const best = dayStats.reduce((a, b) => (b.value > a.value ? b : a), dayStats[0]);
+    $('#peakDayBadge').textContent = best && best.value > 0 ? `Highest: ${best.dayLabel} (${best.value})` : 'Highest Day: —';
+
+    $('#fiveDayBarChart').innerHTML = dayStats
+      .map((d) => {
+        const pct = d.value > 0 ? Math.max(6, Math.round((d.value / maxVal) * 100)) : 0;
+        const isPeak = d.value > 0 && d.value === best.value;
+        return `
+        <div class="day-col">
+          <div class="day-col-val">${d.value}</div>
+          <div class="day-col-bar-wrap" title="${escapeHtml(d.dayLabel)}: ${d.value}">
+            <div class="day-col-bar ${isPeak ? 'peak' : ''}" style="height:${pct}%"></div>
+          </div>
+          <div class="day-col-label">${escapeHtml(d.dayLabel)}</div>
+          <div class="day-col-sub">${escapeHtml(d.dateLabel)}</div>
+        </div>`;
+      })
+      .join('');
   }
 
   function renderResultsCharts(all, activeTotals) {

@@ -1026,6 +1026,66 @@ textarea:focus {
   background: #eff6ff;
 }
 
+/* 5-Day Vertical Bar Chart */
+.five-day-chart {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  align-items: end;
+  padding: 18px 10px 6px;
+  min-height: 220px;
+}
+
+.day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.day-col-val {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+}
+
+.day-col-bar-wrap {
+  width: 100%;
+  max-width: 58px;
+  height: 140px;
+  background: #e2e8f0;
+  border-radius: 10px 10px 4px 4px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.day-col-bar {
+  width: 100%;
+  background: linear-gradient(180deg, #1fa8e0 0%, #1a3b72 100%);
+  border-radius: 8px 8px 0 0;
+  transition: height 0.35s ease;
+}
+
+.day-col-bar.peak {
+  background: linear-gradient(180deg, #cf1e28 0%, #112c54 100%);
+}
+
+.day-col-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+}
+
+.day-col-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+}
+
 .table-num-input {
   width: 66px !important;
   padding: 4px 6px !important;
