@@ -2079,13 +2079,20 @@
       const name = $('#partName').value.trim();
       if (!name) return;
 
+      const phone = $('#partPhone').value.trim();
+      if (phone && !/^\d{10}$/.test(phone)) {
+        alert('Phone number must be exactly 10 digits (or leave it blank).');
+        $('#partPhone').focus();
+        return;
+      }
+
       const candidate = {
         name,
         gender: $('#partGender').value,
         district: $('#partDistrict').value,
         subLocation: $('#partSubLocation').value.trim(),
         role: $('#partRole').value,
-        phone: $('#partPhone').value.trim()
+        phone
       };
 
       const dup = findExactDuplicateParticipant(candidate);
@@ -2126,13 +2133,19 @@
 
       const newSec = $('#editPartSection').value;
       const newDayIdx = Number($('#editPartDay').value);
+      const editPhone = $('#editPartPhone').value.trim();
+      if (editPhone && !/^\d{10}$/.test(editPhone)) {
+        errEl.textContent = 'Phone number must be exactly 10 digits (or leave it blank).';
+        errEl.classList.remove('hidden');
+        return;
+      }
       const updated = {
         name: $('#editPartName').value.trim(),
         gender: $('#editPartGender').value,
         district: $('#editPartDistrict').value,
         subLocation: $('#editPartSubLocation').value.trim(),
         role: $('#editPartRole').value,
-        phone: $('#editPartPhone').value.trim()
+        phone: editPhone
       };
       if (!updated.name) return;
 
