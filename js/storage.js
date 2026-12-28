@@ -488,7 +488,11 @@ function loadState() {
 }
 
 function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (err) {
+    console.warn('saveState failed (storage quota or private mode):', err);
+  }
 }
 
 function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = null) {
