@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dclm-retreat-pwa-v4';
+const CACHE_NAME = 'dclm-retreat-pwa-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-store' })
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();

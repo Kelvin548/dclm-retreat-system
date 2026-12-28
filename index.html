@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -128,7 +128,9 @@
           <label for="loginPassword">Password *</label>
           <div class="password-wrap">
             <input type="password" id="loginPassword" required placeholder="Enter your password" autocomplete="current-password" autocapitalize="none" autocorrect="off" />
-            <button type="button" class="password-toggle-btn" data-toggle-password="loginPassword" aria-label="Show password" title="Show / hide password">&#128065;</button>
+            <button type="button" class="password-toggle-btn" data-toggle-password="loginPassword" aria-label="Show password" title="Show / hide password">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
         </div>
         <div id="loginErrorMsg" class="status-banner error-banner hidden"></div>
@@ -173,7 +175,9 @@
             <label for="regUserPassword">Create Password *</label>
             <div class="password-wrap">
               <input type="password" id="regUserPassword" required minlength="4" placeholder="At least 4 characters" autocomplete="new-password" autocapitalize="none" autocorrect="off" />
-              <button type="button" class="password-toggle-btn" data-toggle-password="regUserPassword" aria-label="Show password" title="Show / hide password">&#128065;</button>
+              <button type="button" class="password-toggle-btn" data-toggle-password="regUserPassword" aria-label="Show password" title="Show / hide password">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -1587,7 +1591,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/storage.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/storage.js?v=20261229"></script>
+  <script src="js/app.js?v=20261229"></script>
 </body>
 </html>
