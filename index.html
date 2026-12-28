@@ -214,6 +214,10 @@
           <span class="nav-icon">&#127908;</span>
           <span>P.A. Report</span>
         </button>
+        <button class="nav-item" data-tab="corps-report">
+          <span class="nav-icon">&#128221;</span>
+          <span>General Corps Report</span>
+        </button>
         <button class="nav-item head-usher-only" data-tab="report">
           <span class="nav-icon">&#128196;</span>
           <span>Daily &amp; 5-Day Reports</span>
@@ -1175,6 +1179,73 @@
           </div>
 
           <article class="report-document card" id="paReportDocument"></article>
+        </section>
+
+        <!-- Tab: General Corps Report -->
+        <section class="tab-panel" id="tab-corps-report">
+          <div class="report-toolbar card no-print">
+            <div>
+              <h3>General Corps Report</h3>
+              <p class="helper-text">Select a section from the dropdown below (Adult, Youth, Children, Campus, or General), type your report, and send it to the shared database.</p>
+            </div>
+            <div class="toolbar-btns">
+              <button type="button" class="btn btn-primary" id="saveCorpsReportBtn">Save &amp; Send Report</button>
+              <button type="button" class="btn btn-outline" id="downloadCorpsWordBtn">Download Corps Word (.doc)</button>
+              <button type="button" class="btn btn-secondary" id="printCorpsReportBtn">Print / Save PDF</button>
+            </div>
+          </div>
+
+          <div class="card no-print">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="corpsSectionSelect">Select Section *</label>
+                <select id="corpsSectionSelect">
+                  <option value="adult">Adult</option>
+                  <option value="youth">Youth</option>
+                  <option value="children">Children</option>
+                  <option value="campus">Campus</option>
+                  <option value="general">General (All Sections)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="corpsPreparedByInput">Prepared By (Leader / Officer Name)</label>
+                <input type="text" id="corpsPreparedByInput" placeholder="Enter your name" />
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top:10px;">
+              <label for="corpsTitleInput">Report Title / Heading (Optional)</label>
+              <input type="text" id="corpsTitleInput" placeholder="e.g. Youth Corps Report — 2026 December Retreat" />
+            </div>
+
+            <div class="two-col-grid" style="margin-top:12px;">
+              <div class="form-group">
+                <label for="corpsActivitiesInput">Activities &amp; Achievements (one per line)</label>
+                <textarea id="corpsActivitiesInput" rows="5" placeholder="Key activities, successes, and highlights..."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="corpsChallengesInput">Challenges Encountered (one per line)</label>
+                <textarea id="corpsChallengesInput" rows="5" placeholder="Any challenges faced..."></textarea>
+              </div>
+            </div>
+
+            <div class="two-col-grid" style="margin-top:12px;">
+              <div class="form-group">
+                <label for="corpsRecommendationsInput">Recommendations (one per line)</label>
+                <textarea id="corpsRecommendationsInput" rows="4" placeholder="Suggestions and recommendations..."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="corpsRemarksInput">General Report / Conclusion &amp; Remarks</label>
+                <textarea id="corpsRemarksInput" rows="4" placeholder="Full narrative report, summary, or closing remarks..."></textarea>
+              </div>
+            </div>
+
+            <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-primary" id="saveCorpsReportBottomBtn">Save &amp; Send Corps Report</button>
+            </div>
+          </div>
+
+          <article class="report-document card" id="corpsReportDocument"></article>
         </section>
 
         <!-- Tab: Daily & 5-Day Reports -->

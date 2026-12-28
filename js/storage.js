@@ -341,6 +341,29 @@ function createEmptySectionObs() {
   };
 }
 
+function createEmptyCorpsReport(secId = 'general') {
+  return {
+    section: secId,
+    reportTitle: '',
+    preparedBy: '',
+    activities: '',
+    challenges: '',
+    recommendations: '',
+    remarks: '',
+    updatedAt: 0
+  };
+}
+
+function createDefaultCorpsReports() {
+  return {
+    general: createEmptyCorpsReport('general'),
+    adult: createEmptyCorpsReport('adult'),
+    youth: createEmptyCorpsReport('youth'),
+    children: createEmptyCorpsReport('children'),
+    campus: createEmptyCorpsReport('campus')
+  };
+}
+
 function createDefaultPaReport() {
   return {
     subtitle: 'ACTIVITY AND FINANCIAL ACCOUNTABILITY REPORT',
@@ -380,6 +403,19 @@ function createDefaultState() {
     }
   }
 
+  if (!merged.corpsReports) merged.corpsReports = createDefaultCorpsReports();
+  ['general', 'adult', 'youth', 'children', 'campus'].forEach((k) => {
+    if (!merged.corpsReports[k]) merged.corpsReports[k] = createEmptyCorpsReport(k);
+    const incC = incoming.corpsReports && incoming.corpsReports[k];
+    if (incC && typeof incC === 'object') {
+      const curTs = Number(merged.corpsReports[k].updatedAt || 0);
+      const incTs = Number(incC.updatedAt || 0);
+      if (preferIncoming ? incTs >= curTs : incTs > curTs) {
+        merged.corpsReports[k] = { ...createEmptyCorpsReport(k), ...incC };
+      }
+    }
+  });
+
   SECTIONS.forEach((sec) => {
     sectionsData[sec.id] = createSectionDays(sec.id, districts);
   });
@@ -408,6 +444,7 @@ function createDefaultState() {
     sectionsData,
     sectionObservations,
     paReport: createDefaultPaReport(),
+    corpsReports: createDefaultCorpsReports(),
     overall: createEmptySectionObs()
   };
 }
@@ -434,6 +471,13 @@ function loadState() {
     });
     if (!parsed.paReport) {
       parsed.paReport = createDefaultPaReport();
+    }
+    if (!parsed.corpsReports) {
+      parsed.corpsReports = createDefaultCorpsReports();
+    } else {
+      ['general', 'adult', 'youth', 'children', 'campus'].forEach((k) => {
+        if (!parsed.corpsReports[k]) parsed.corpsReports[k] = createEmptyCorpsReport(k);
+      });
     }
     return parsed;
   } catch (err) {
@@ -507,6 +551,19 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
       merged.paReport = { ...createDefaultPaReport(), ...incoming.paReport };
     }
   }
+
+  if (!merged.corpsReports) merged.corpsReports = createDefaultCorpsReports();
+  ['general', 'adult', 'youth', 'children', 'campus'].forEach((k) => {
+    if (!merged.corpsReports[k]) merged.corpsReports[k] = createEmptyCorpsReport(k);
+    const incC = incoming.corpsReports && incoming.corpsReports[k];
+    if (incC && typeof incC === 'object') {
+      const curTs = Number(merged.corpsReports[k].updatedAt || 0);
+      const incTs = Number(incC.updatedAt || 0);
+      if (preferIncoming ? incTs >= curTs : incTs > curTs) {
+        merged.corpsReports[k] = { ...createEmptyCorpsReport(k), ...incC };
+      }
+    }
+  });
 
   SECTIONS.forEach((sec) => {
     const curDays = merged.sectionsData[sec.id] || [];

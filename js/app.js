@@ -577,6 +577,7 @@
     results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
     'pa-report': 'P.A. Report — Activity & Financial Accountability',
+    'corps-report': 'General Corps Report',
     report: 'Daily & 5-Day Official Reports',
     users: 'Head Usher Monitor & User Management',
     sync: 'Cloud Sync, Export & Merge',
@@ -598,6 +599,7 @@
     if (tab === 'results') renderResults();
     if (tab === 'observations') renderObservations();
     if (tab === 'pa-report') renderPaReport();
+    if (tab === 'corps-report') renderCorpsReport();
     if (tab === 'report') renderReport();
     if (tab === 'users') renderUsersMonitor();
     if (tab === 'sync') renderSyncTab();
@@ -610,7 +612,7 @@
     $('#topbarTitle').textContent = TAB_TITLES[tabName] || 'Retreat System';
     $('#sidebar').classList.remove('open');
     refreshCurrentView();
-    if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'pa-report', 'report', 'users'].includes(tabName)) {
+    if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'pa-report', 'corps-report', 'report', 'users'].includes(tabName)) {
       pullFromCloud(true);
     }
   }
@@ -1971,6 +1973,7 @@
       ${sectionsHtml}
       ${secObsReportHtml || '<p><em>No section observations submitted yet.</em></p>'}
       ${hasPaReportData(state.paReport) ? `<div style="page-break-before:always;margin-top:24px;border-top:2px solid #cbd5e1;padding-top:16px;">${buildPaReportHtml(state.paReport)}</div>` : ''}
+      ${hasAnyCorpsReportData() ? `<div style="page-break-before:always;margin-top:24px;border-top:2px solid #cbd5e1;padding-top:16px;">${buildCorpsReportsHtml()}</div>` : ''}
     `;
   }
 
@@ -2261,6 +2264,131 @@
       </html>`;
     downloadFile('PA-Report.doc', html, 'application/msword');
     showToast('PA-Report.doc downloaded');
+  }
+
+  /* ---------------- General Corps Report ---------------- */
+  const CORPS_SECTIONS = [
+    { id: 'adult', label: 'Adult' },
+    { id: 'youth', label: 'Youth' },
+    { id: 'children', label: 'Children' },
+    { id: 'campus', label: 'Campus' },
+    { id: 'general', label: 'General (All Sections)' }
+  ];
+  let activeCorpsSection = 'adult';
+
+  function getCorpsReport(secId) {
+    if (!state.corpsReports) state.corpsReports = createDefaultCorpsReports();
+    if (!state.corpsReports[secId]) state.corpsReports[secId] = createEmptyCorpsReport(secId);
+    return state.corpsReports[secId];
+  }
+
+  function hasCorpsReportData(c) {
+    if (!c) return false;
+    return Boolean(c.reportTitle || c.preparedBy || c.activities || c.challenges || c.recommendations || c.remarks);
+  }
+
+  function hasAnyCorpsReportData() {
+    return CORPS_SECTIONS.some((s) => hasCorpsReportData(getCorpsReport(s.id)));
+  }
+
+  function buildCorpsReportsHtml() {
+    const filled = CORPS_SECTIONS.filter((s) => hasCorpsReportData(getCorpsReport(s.id)));
+    const body = filled.length
+      ? filled
+          .map((s) => {
+            const c = getCorpsReport(s.id);
+            const titleText = c.reportTitle || `${s.label} Corps Report`;
+            return `
+              <div style="margin-bottom:22px;padding-bottom:14px;border-bottom:1px solid #e2e8f0;">
+                <h3 class="rep-section-title">${escapeHtml(s.label.toUpperCase())} — ${escapeHtml(titleText)}</h3>
+                ${c.preparedBy ? `<p style="margin:4px 0;"><strong>Prepared by:</strong> ${escapeHtml(c.preparedBy)}</p>` : ''}
+                ${c.activities ? `<p style="margin:8px 0 4px;"><strong>Activities &amp; Achievements:</strong></p>${formatTitledLinesHtml(c.activities)}` : ''}
+                ${c.challenges ? `<p style="margin:8px 0 4px;"><strong>Challenges Encountered:</strong></p>${formatTitledLinesHtml(c.challenges)}` : ''}
+                ${c.recommendations ? `<p style="margin:8px 0 4px;"><strong>Recommendations:</strong></p>${formatTitledLinesHtml(c.recommendations)}` : ''}
+                ${c.remarks ? `<p style="margin:8px 0 4px;"><strong>General Report / Remarks:</strong></p><p>${escapeHtml(c.remarks)}</p>` : ''}
+              </div>
+            `;
+          })
+          .join('')
+      : '<p><em>No Corps Reports submitted yet. Select a section above to write and send a report.</em></p>';
+
+    return `
+      <div class="rep-header">
+        <h2>GENERAL CORPS REPORT</h2>
+        <h3>${escapeHtml(state.meta.division)} • ${escapeHtml(state.meta.programName)}</h3>
+      </div>
+      ${body}
+    `;
+  }
+
+  function renderCorpsReport() {
+    const sel = $('#corpsSectionSelect');
+    if (sel) sel.value = activeCorpsSection;
+    const c = getCorpsReport(activeCorpsSection);
+    if ($('#corpsPreparedByInput')) $('#corpsPreparedByInput').value = c.preparedBy || '';
+    if ($('#corpsTitleInput')) $('#corpsTitleInput').value = c.reportTitle || '';
+    if ($('#corpsActivitiesInput')) $('#corpsActivitiesInput').value = c.activities || '';
+    if ($('#corpsChallengesInput')) $('#corpsChallengesInput').value = c.challenges || '';
+    if ($('#corpsRecommendationsInput')) $('#corpsRecommendationsInput').value = c.recommendations || '';
+    if ($('#corpsRemarksInput')) $('#corpsRemarksInput').value = c.remarks || '';
+    if ($('#corpsReportDocument')) $('#corpsReportDocument').innerHTML = buildCorpsReportsHtml();
+  }
+
+  async function patchCorpsReportToCloud(secId) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !navigator.onLine) return false;
+    try {
+      const c = getCorpsReport(secId);
+      await fetch(`${url}/retreatData/corpsReports/${secId}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(c)
+      });
+      return true;
+    } catch (e) {
+      console.warn('Corps Report cloud patch failed:', e);
+      return false;
+    }
+  }
+
+  function saveCorpsReportFromInputs(notify = false) {
+    const c = getCorpsReport(activeCorpsSection);
+    c.section = activeCorpsSection;
+    c.preparedBy = ($('#corpsPreparedByInput')?.value || '').trim();
+    c.reportTitle = ($('#corpsTitleInput')?.value || '').trim();
+    c.activities = $('#corpsActivitiesInput')?.value || '';
+    c.challenges = $('#corpsChallengesInput')?.value || '';
+    c.recommendations = $('#corpsRecommendationsInput')?.value || '';
+    c.remarks = $('#corpsRemarksInput')?.value || '';
+    c.updatedAt = Date.now();
+    saveState(state);
+    if ($('#corpsReportDocument')) $('#corpsReportDocument').innerHTML = buildCorpsReportsHtml();
+    if (notify) {
+      patchCorpsReportToCloud(activeCorpsSection).then((ok) => {
+        const label = (CORPS_SECTIONS.find((s) => s.id === activeCorpsSection) || {}).label || activeCorpsSection;
+        showToast(ok ? `${label} Corps Report sent & synced!` : `${label} Corps Report saved locally`);
+      });
+    } else {
+      scheduleCloudPush();
+    }
+  }
+
+  function exportCorpsWordDoc() {
+    saveCorpsReportFromInputs(false);
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+            xmlns:w="urn:schemas-microsoft-com:office:word"
+            xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"><title>General Corps Report</title>
+      <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+        h2, h3 { color: #1e3a8a; }
+      </style>
+      </head>
+      <body>${buildCorpsReportsHtml()}</body>
+      </html>`;
+    downloadFile('General-Corps-Report.doc', html, 'application/msword');
+    showToast('General-Corps-Report.doc downloaded');
   }
 
   /* ---------------- Auth & Head Usher Monitor ---------------- */
@@ -3415,6 +3543,41 @@
           return;
         }
         win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>P.A. Report</title><style>body{font-family:Calibri,Arial,sans-serif;padding:30px;color:#1e293b;line-height:1.5;}h2,h3{color:#1e3a8a;margin-top:16px;}table{width:100%;border-collapse:collapse;margin:10px 0;}th,td{border:1px solid #94a3b8;padding:6px 8px;}th{background:#f1f5f9;}@media print{body{padding:10px;}}</style></head><body>${buildPaReportHtml(getPaReport())}</body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
+      });
+    }
+
+    // General Corps Report Event Listeners
+    if ($('#corpsSectionSelect')) {
+      $('#corpsSectionSelect').addEventListener('change', (e) => {
+        activeCorpsSection = e.target.value || 'adult';
+        renderCorpsReport();
+      });
+    }
+    ['#corpsPreparedByInput', '#corpsTitleInput', '#corpsActivitiesInput', '#corpsChallengesInput', '#corpsRecommendationsInput', '#corpsRemarksInput'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener('input', () => saveCorpsReportFromInputs(false));
+    });
+    if ($('#saveCorpsReportBtn')) {
+      $('#saveCorpsReportBtn').addEventListener('click', () => saveCorpsReportFromInputs(true));
+    }
+    if ($('#saveCorpsReportBottomBtn')) {
+      $('#saveCorpsReportBottomBtn').addEventListener('click', () => saveCorpsReportFromInputs(true));
+    }
+    if ($('#downloadCorpsWordBtn')) {
+      $('#downloadCorpsWordBtn').addEventListener('click', exportCorpsWordDoc);
+    }
+    if ($('#printCorpsReportBtn')) {
+      $('#printCorpsReportBtn').addEventListener('click', () => {
+        saveCorpsReportFromInputs(false);
+        const win = window.open('', '_blank', 'width=850,height=950');
+        if (!win) {
+          window.print();
+          return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>General Corps Report</title><style>body{font-family:Calibri,Arial,sans-serif;padding:30px;color:#1e293b;line-height:1.5;}h2,h3{color:#1e3a8a;margin-top:16px;}@media print{body{padding:10px;}}</style></head><body>${buildCorpsReportsHtml()}</body></html>`);
         win.document.close();
         win.focus();
         setTimeout(() => win.print(), 300);
