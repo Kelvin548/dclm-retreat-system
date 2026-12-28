@@ -15,7 +15,8 @@ const SECTIONS = [
 const REPORT_UNITS = [
   ...SECTIONS,
   { id: 'security', label: 'Security', short: 'Security' },
-  { id: 'welfare', label: 'Welfare', short: 'Welfare' }
+  { id: 'welfare', label: 'Welfare', short: 'Welfare' },
+  { id: 'prayer_band', label: 'Prayer Band', short: 'Prayer Band' }
 ];
 
 const DEFAULT_DISTRICTS = [

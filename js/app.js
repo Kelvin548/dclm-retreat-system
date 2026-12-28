@@ -3129,7 +3129,7 @@
         ctx.fillStyle = '#334155';
         ctx.font = '18px Segoe UI, Arial, sans-serif';
         ctx.fillText('Scan this QR code with your phone camera to select your section', canvas.width / 2, 290);
-        ctx.fillText('(Youth, Campus, Children, Adult, Security, or Welfare) and submit observations,', canvas.width / 2, 316);
+        ctx.fillText('(Youth, Campus, Children, Adult, Security, Welfare, or Prayer Band)', canvas.width / 2, 316);
         ctx.fillText('challenges, conclusions & recommendations.', canvas.width / 2, 342);
 
         // QR Box Frame
@@ -3202,7 +3202,7 @@
             <div class="box">
               <h1>DEEPER CHRISTIAN LIFE MINISTRY</h1>
               <h2>MAMPONG DIVISION • 2026 DECEMBER RETREAT</h2>
-              <p><strong>SECTION &amp; UNIT OBSERVATION PORTAL</strong><br/>Scan this QR code with your phone camera to select your section or unit (<strong>Youth, Campus, Children, Adult, Security, or Welfare</strong>) and submit observations, challenges, conclusions &amp; recommendations.</p>
+              <p><strong>SECTION &amp; UNIT OBSERVATION PORTAL</strong><br/>Scan this QR code with your phone camera to select your section or unit (<strong>Youth, Campus, Children, Adult, Security, Welfare, or Prayer Band</strong>) and submit observations, challenges, conclusions &amp; recommendations.</p>
               <img class="qr" src="${qrImgUrl}" onload="setTimeout(() => window.print(), 300)" />
               <div class="url">${obsUrl}</div>
             </div>
