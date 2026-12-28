@@ -577,7 +577,7 @@
     results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
     'pa-report': 'P.A. Report — Activity & Financial Accountability',
-    'corps-report': 'General Corps Report',
+    'corps-report': 'General Choir Report',
     report: 'Daily & 5-Day Official Reports',
     users: 'Head Usher Monitor & User Management',
     sync: 'Cloud Sync, Export & Merge',
@@ -2314,7 +2314,7 @@
 
     return `
       <div class="rep-header">
-        <h2>GENERAL CORPS REPORT</h2>
+        <h2>GENERAL CHOIR REPORT</h2>
         <h3>${escapeHtml(state.meta.division)} • ${escapeHtml(state.meta.programName)}</h3>
       </div>
       ${body}
@@ -2387,8 +2387,8 @@
       </head>
       <body>${buildCorpsReportsHtml()}</body>
       </html>`;
-    downloadFile('General-Corps-Report.doc', html, 'application/msword');
-    showToast('General-Corps-Report.doc downloaded');
+    downloadFile('General-Choir-Report.doc', html, 'application/msword');
+    showToast('General-Choir-Report.doc downloaded');
   }
 
   /* ---------------- Auth & Head Usher Monitor ---------------- */
