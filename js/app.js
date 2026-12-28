@@ -2555,6 +2555,70 @@
     $('#setRole').value = m.role;
     $('#setIntro').value = m.intro;
     $('#setDistricts').value = state.districts.join('\n');
+    loadSavedProgramsList();
+  }
+
+  function makeProgramSlug(divisionText) {
+    return String(divisionText || 'program')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48) || 'program';
+  }
+
+  async function saveProgramSnapshotToCloud(progObj) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !progObj || !progObj.meta) return;
+    const slug = progObj.programId || makeProgramSlug(progObj.meta.division);
+    progObj.programId = slug;
+    await fetch(`${url}/savedPrograms/${slug}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(progObj)
+    });
+  }
+
+  async function loadSavedProgramsList() {
+    const tbody = $('#savedProgramsTable tbody');
+    if (!tbody) return;
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">Connect Firebase URL to view saved programs.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">Loading saved programs...</td></tr>';
+    try {
+      const res = await fetch(`${url}/savedPrograms.json`);
+      const map = (await res.json()) || {};
+      const list = Object.entries(map).map(([key, val]) => ({ key, val })).filter((x) => x.val && x.val.meta);
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No saved programs yet.</td></tr>';
+        return;
+      }
+      const curSlug = state.programId || makeProgramSlug(state.meta.division);
+      tbody.innerHTML = list
+        .map(({ key, val }) => {
+          const isCurrent = key === curSlug || (val.meta.division === state.meta.division && val.meta.dates === state.meta.dates);
+          return `
+            <tr>
+              <td><strong>${escapeHtml(val.meta.division || key)}</strong></td>
+              <td>${escapeHtml(val.meta.programName || '—')}</td>
+              <td>${escapeHtml(val.meta.dates || '—')}</td>
+              <td>${isCurrent ? '<span class="badge badge-green">Active Now</span>' : '<span class="badge badge-blue">Saved</span>'}</td>
+              <td>
+                ${
+                  isCurrent
+                    ? '<span style="font-size:0.8rem;color:var(--muted);">Current</span>'
+                    : `<button type="button" class="btn btn-primary btn-xs switch-saved-prog-btn" data-prog-key="${escapeHtml(key)}">Switch to This</button>`
+                }
+              </td>
+            </tr>`;
+        })
+        .join('');
+    } catch (err) {
+      console.warn('Failed to load saved programs:', err);
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#b91c1c;">Could not load saved programs.</td></tr>';
+    }
   }
 
   /* ---------------- Exports ---------------- */
@@ -3419,8 +3483,10 @@
         nextState.paReport = freshPaTemplate;
 
         state = nextState;
+        state.programId = makeProgramSlug(divTitle);
         saveState(state);
         if (state.firebaseUrl) {
+          await saveProgramSnapshotToCloud(state);
           await pushToCloud(false);
         }
         $('#newProgDivision').value = '';
@@ -3429,6 +3495,42 @@
         renderSettings();
         renderOverview();
         showToast(`Switched to new program: ${divTitle}`);
+      });
+    }
+
+    if ($('#refreshSavedProgramsBtn')) {
+      $('#refreshSavedProgramsBtn').addEventListener('click', loadSavedProgramsList);
+    }
+    if ($('#savedProgramsTable')) {
+      $('#savedProgramsTable').addEventListener('click', async (e) => {
+        const btn = e.target.closest('.switch-saved-prog-btn');
+        if (!btn) return;
+        const key = btn.dataset.progKey;
+        const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+        if (!key || !url) return;
+        btn.disabled = true;
+        btn.textContent = 'Switching...';
+        try {
+          await saveProgramSnapshotToCloud(state);
+          const res = await fetch(`${url}/savedPrograms/${key}.json`);
+          const targetProg = await res.json();
+          if (!targetProg || !targetProg.sectionsData) {
+            showToast('Saved program data is invalid.', 'error');
+            return;
+          }
+          targetProg.programId = key;
+          state = targetProg;
+          saveState(state);
+          await pushToCloud(false);
+          renderSettings();
+          renderOverview();
+          showToast(`Switched to ${targetProg.meta.division}`);
+        } catch (err) {
+          console.error(err);
+          showToast('Failed to switch program.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
       });
     }
 
