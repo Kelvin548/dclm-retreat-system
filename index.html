@@ -185,8 +185,8 @@
         <button type="submit" id="regSubmitBtn" class="btn btn-secondary btn-block">Register &amp; Enter Portal</button>
       </form>
       <div style="margin-top:14px;text-align:center;font-size:0.78rem;color:var(--muted);">
-        <span>App v2026.12.29</span> &bull;
-        <a href="#" id="forceRefreshAppLink" style="color:var(--primary);font-weight:600;text-decoration:underline;">Having trouble signing in? Refresh App</a>
+        <span id="authBuildTag">Build v2026.12.29-c</span> &bull;
+        <a href="#" id="forceRefreshAppLink" style="color:var(--primary);font-weight:600;text-decoration:underline;">Refresh App</a>
       </div>
     </div>
   </div>
@@ -1595,7 +1595,56 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/storage.js?v=20261229b"></script>
-  <script src="js/app.js?v=20261229b"></script>
+  <script src="js/storage.js?v=20261229c"></script>
+  <script src="js/app.js?v=20261229c"></script>
+  <script>
+    // Failsafe guard: prevent native form reload and surface any startup error on mobile
+    (function () {
+      var lf = document.getElementById('loginForm');
+      var rf = document.getElementById('registerForm');
+      var loginTab = document.getElementById('showLoginTabBtn');
+      var regTab = document.getElementById('showRegisterTabBtn');
+      if (!window.__dclmAppReady) {
+        if (loginTab && regTab && lf && rf) {
+          loginTab.addEventListener('click', function () {
+            loginTab.classList.add('active');
+            regTab.classList.remove('active');
+            lf.classList.remove('hidden');
+            rf.classList.add('hidden');
+          });
+          regTab.addEventListener('click', function () {
+            regTab.classList.add('active');
+            loginTab.classList.remove('active');
+            rf.classList.remove('hidden');
+            lf.classList.add('hidden');
+          });
+        }
+        if (lf) {
+          lf.addEventListener('submit', function (e) {
+            if (!window.__dclmAppReady) {
+              e.preventDefault();
+              var err = document.getElementById('loginErrorMsg');
+              if (err) {
+                err.textContent = 'App script did not finish loading (' + (window.__dclmStartupError || 'stale cache') + '). Tap "Refresh App" below.';
+                err.classList.remove('hidden');
+              }
+            }
+          });
+        }
+        if (rf) {
+          rf.addEventListener('submit', function (e) {
+            if (!window.__dclmAppReady) {
+              e.preventDefault();
+              var err = document.getElementById('regErrorMsg');
+              if (err) {
+                err.textContent = 'App script did not finish loading (' + (window.__dclmStartupError || 'stale cache') + '). Tap "Refresh App" below.';
+                err.classList.remove('hidden');
+              }
+            }
+          });
+        }
+      }
+    })();
+  </script>
 </body>
 </html>

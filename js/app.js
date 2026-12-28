@@ -3903,21 +3903,32 @@
   }
 
   // Init
-  const isObserveMode = new URLSearchParams(window.location.search).get('mode') === 'observe';
-  bindEvents();
-  if (isObserveMode) {
-    $('#authOverlay').classList.add('hidden');
-    $('#appShell').classList.add('hidden');
-    $('#qrObserveShell').classList.remove('hidden');
-  } else {
-    applyAuthSession();
-  }
-  if (state.firebaseUrl) {
-    pullFromCloud(true);
-    setInterval(() => {
-      if (!isObserveMode && !document.hidden && !isUserEditingField() && !isCloudPushing && !pendingPushTimer) {
-        pullFromCloud(true);
-      }
-    }, 8000);
+  try {
+    const isObserveMode = new URLSearchParams(window.location.search).get('mode') === 'observe';
+    bindEvents();
+    window.__dclmAppReady = true;
+    if (isObserveMode) {
+      $('#authOverlay').classList.add('hidden');
+      $('#appShell').classList.add('hidden');
+      $('#qrObserveShell').classList.remove('hidden');
+    } else {
+      applyAuthSession();
+    }
+    if (state.firebaseUrl) {
+      pullFromCloud(true);
+      setInterval(() => {
+        if (!isObserveMode && !document.hidden && !isUserEditingField() && !isCloudPushing && !pendingPushTimer) {
+          pullFromCloud(true);
+        }
+      }, 8000);
+    }
+  } catch (initErr) {
+    console.error('App init failed:', initErr);
+    window.__dclmStartupError = initErr && initErr.message ? initErr.message : String(initErr);
+    const errEl = document.getElementById('loginErrorMsg');
+    if (errEl) {
+      errEl.textContent = `Startup error: ${window.__dclmStartupError}`;
+      errEl.classList.remove('hidden');
+    }
   }
 })();
