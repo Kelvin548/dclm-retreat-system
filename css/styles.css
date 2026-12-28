@@ -892,7 +892,8 @@ textarea:focus {
 }
 
 .auth-tab-btn {
-  padding: 9px 10px;
+  padding: 11px 10px;
+  min-height: 44px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-alt);
@@ -900,6 +901,7 @@ textarea:focus {
   font-size: 0.84rem;
   color: var(--muted);
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .auth-tab-btn.active {
@@ -908,6 +910,7 @@ textarea:focus {
   color: #fff;
 }
 
+.status-banner.error-banner,
 .error-banner {
   background: #fee2e2;
   color: #991b1b;

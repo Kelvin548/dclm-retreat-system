@@ -2850,23 +2850,45 @@
         const email = ($('#loginEmail').value || '').trim().toLowerCase();
         const password = $('#loginPassword').value || '';
 
-        const user = (state.users || []).find(
-          (u) =>
-            u &&
-            (u.email || '').trim().toLowerCase() === email &&
-            (u.password === password || u.password === password.trim())
+        if (!email || !email.includes('@')) {
+          errEl.textContent = 'Please enter a valid Gmail address.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!password) {
+          errEl.textContent = 'Please enter your password.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const matchedEmailUsers = (state.users || []).filter(
+          (u) => u && (u.email || '').trim().toLowerCase() === email
+        );
+        if (!matchedEmailUsers.length) {
+          errEl.textContent = 'No account found for this Gmail. Tap "New Leader Registration" above to create your account.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const user = matchedEmailUsers.find(
+          (u) => u.password === password || u.password === password.trim()
         );
         if (!user) {
-          errEl.textContent = 'Invalid Gmail or password. Check for extra spaces, or click "New Leader Registration" if you are new.';
+          errEl.textContent = 'Incorrect password for this Gmail. Check for typos or ask the Head Usher to reset your password.';
           errEl.classList.remove('hidden');
           return;
         }
 
         user.lastActive = new Date().toISOString();
         currentUser = user;
-        localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+        try {
+          localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+        } catch (storageErr) {
+          console.warn('localStorage session save failed:', storageErr);
+        }
         saveState(state);
         saveUserToCloud(user);
+        if ($('#sidebar')) $('#sidebar').classList.remove('open');
         showToast(`Welcome, ${user.name}`);
         applyAuthSession();
         if (state.firebaseUrl) pullFromCloud(true);
@@ -2897,8 +2919,23 @@
         const section = role === 'head_usher' ? 'all' : $('#regUserSection').value;
         const password = ($('#regUserPassword').value || '').trim();
 
-        if (!email) {
+        if (!name) {
+          errEl.textContent = 'Please enter your full name.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!email || !email.includes('@')) {
           errEl.textContent = 'Please enter a valid Gmail address.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!phone) {
+          errEl.textContent = 'Please enter your phone number.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (password.length < 4) {
+          errEl.textContent = 'Password must be at least 4 characters.';
           errEl.classList.remove('hidden');
           return;
         }
@@ -2941,7 +2978,10 @@
 
     $('#logoutBtn').addEventListener('click', () => {
       currentUser = null;
-      localStorage.removeItem(SESSION_USER_KEY);
+      try {
+        localStorage.removeItem(SESSION_USER_KEY);
+      } catch (_) {}
+      if ($('#sidebar')) $('#sidebar').classList.remove('open');
       applyAuthSession();
     });
 

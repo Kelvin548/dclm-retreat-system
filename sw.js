@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dclm-retreat-pwa-v2';
+const CACHE_NAME = 'dclm-retreat-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
