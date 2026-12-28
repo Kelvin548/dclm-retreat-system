@@ -78,10 +78,101 @@
     const copy = JSON.parse(JSON.stringify(rawState));
     SECTIONS.forEach((sec) => {
       (copy.sectionsData[sec.id] || []).forEach((d) => {
-        if (d && 'manualCounts' in d) delete d.manualCounts;
+        if (!d) return;
+        if ('manualCounts' in d) delete d.manualCounts;
+        if (!d.participants_by_id) d.participants_by_id = {};
+        (d.participants || []).forEach((p) => {
+          if (p && p.id) d.participants_by_id[p.id] = p;
+        });
+        if (!d.altar_by_id) d.altar_by_id = {};
+        (d.altarRecords || []).forEach((a) => {
+          if (a && a.id) d.altar_by_id[a.id] = a;
+        });
       });
     });
     return copy;
+  }
+
+  async function saveParticipantToCloud(secId, dayIdx, pObj) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !pObj || !pObj.id || !navigator.onLine) return false;
+    try {
+      const res = await fetch(
+        `${url}/retreatData/sectionsData/${secId}/${dayIdx}/participants_by_id/${encodeURIComponent(pObj.id)}.json`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pObj)
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
+      return true;
+    } catch (err) {
+      console.error('Participant cloud save failed:', err);
+      return false;
+    }
+  }
+
+  async function deleteParticipantFromCloud(secId, dayIdx, partId) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !partId || !navigator.onLine) return;
+    try {
+      const day = state.sectionsData[secId][dayIdx];
+      await fetch(
+        `${url}/retreatData/sectionsData/${secId}/${dayIdx}/participants_by_id/${encodeURIComponent(partId)}.json`,
+        { method: 'DELETE' }
+      );
+      await fetch(`${url}/retreatData/sectionsData/${secId}/${dayIdx}/deletedIds.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(day.deletedIds || [])
+      });
+    } catch (err) {
+      console.error('Delete cloud sync failed:', err);
+    }
+  }
+
+  async function saveAltarToCloud(secId, dayIdx, aObj) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !aObj || !aObj.id || !navigator.onLine) return false;
+    try {
+      const res = await fetch(
+        `${url}/retreatData/sectionsData/${secId}/${dayIdx}/altar_by_id/${encodeURIComponent(aObj.id)}.json`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(aObj)
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
+      return true;
+    } catch (err) {
+      console.error('Altar cloud save failed:', err);
+      return false;
+    }
+  }
+
+  async function saveHeadcountsToCloud(secId, dayIdx, dayObj) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !navigator.onLine) return false;
+    try {
+      const res = await fetch(`${url}/retreatData/sectionsData/${secId}/${dayIdx}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          headcounts: dayObj.headcounts,
+          headcountsUpdatedAt: dayObj.headcountsUpdatedAt || Date.now()
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Synced Live';
+      return true;
+    } catch (err) {
+      console.error('Headcounts cloud save failed:', err);
+      return false;
+    }
   }
 
   async function pushToCloud(silent = false) {
@@ -719,7 +810,8 @@
         if (!day.headcounts[cat]) day.headcounts[cat] = { male: 0, female: 0 };
         day.headcounts[cat][field] = Math.max(0, parseInt(e.target.value || '0', 10));
         day.headcountsUpdatedAt = Date.now();
-        persist();
+        saveState(state);
+        saveHeadcountsToCloud(activeSection, activeRegDay, day);
         renderDayHeadcountTable();
       });
     });
@@ -2257,18 +2349,21 @@
       }
 
       const day = state.sectionsData[activeSection][activeRegDay];
-      day.participants.unshift({
+      const newPart = {
         id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         ...candidate,
         notes: '',
         submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
-      });
+      };
+      day.participants.unshift(newPart);
 
       e.target.reset();
       $('#partName').focus();
 
-      persist(`Added ${name} to ${getSectionShort(activeSection)} (Day ${day.dayNumber})`);
+      saveState(state);
+      saveParticipantToCloud(activeSection, activeRegDay, newPart);
+      showToast(`Added ${name} to ${getSectionShort(activeSection)} (Day ${day.dayNumber})`);
       renderDayHeadcountTable();
       renderParticipantsList();
 
@@ -2322,15 +2417,21 @@
 
       if (newSec === editingPartRef.secId && newDayIdx === editingPartRef.dayIdx) {
         oldDay.participants[idx] = mergedObj;
+        saveParticipantToCloud(newSec, newDayIdx, mergedObj);
       } else {
         oldDay.participants.splice(idx, 1);
+        if (!Array.isArray(oldDay.deletedIds)) oldDay.deletedIds = [];
+        oldDay.deletedIds.push(mergedObj.id);
+        deleteParticipantFromCloud(editingPartRef.secId, editingPartRef.dayIdx, mergedObj.id);
         const targetDay = state.sectionsData[newSec][newDayIdx];
         if (!Array.isArray(targetDay.participants)) targetDay.participants = [];
         targetDay.participants.unshift(mergedObj);
+        saveParticipantToCloud(newSec, newDayIdx, mergedObj);
       }
 
       closeEditParticipantModal();
-      persist(`Updated record for ${mergedObj.name}`);
+      saveState(state);
+      showToast(`Updated record for ${mergedObj.name}`);
       refreshCurrentView();
     });
 
@@ -2351,7 +2452,7 @@
       const dIdx = Number($('#altarDaySelect').value) || 0;
       const day = state.sectionsData[activeSection][dIdx];
       if (!day.altarRecords) day.altarRecords = [];
-      day.altarRecords.unshift({
+      const newAltar = {
         id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name,
         gender: $('#altarGender').value,
@@ -2363,13 +2464,16 @@
         preacher: $('#altarPreacher').value.trim(),
         submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
-      });
+      };
+      day.altarRecords.unshift(newAltar);
 
       e.target.reset();
       $('#altarDaySelect').value = String(dIdx);
       $('#altarDateInput').value = RETREAT_DATES_ISO[dIdx];
       $('#altarName').focus();
-      persist(`Saved Altar Call record for ${name}`);
+      saveState(state);
+      saveAltarToCloud(activeSection, dIdx, newAltar);
+      showToast(`Saved Altar Call record for ${name}`);
       renderAltarTab();
     });
 
@@ -2383,7 +2487,7 @@
       const dIdx = Number($('#baptismDaySelect').value) || 0;
       const day = state.sectionsData[activeSection][dIdx];
       if (!day.altarRecords) day.altarRecords = [];
-      day.altarRecords.unshift({
+      const newBap = {
         id: `b_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name,
         gender: $('#baptismGender').value,
@@ -2394,13 +2498,16 @@
         phone: $('#baptismPhone').value.trim(),
         submittedBy: currentUser ? `${currentUser.name} (${currentUser.email})` : '',
         createdAt: new Date().toISOString()
-      });
+      };
+      day.altarRecords.unshift(newBap);
 
       e.target.reset();
       $('#baptismDaySelect').value = String(dIdx);
       $('#baptismDateInput').value = RETREAT_DATES_ISO[dIdx];
       $('#baptismName').focus();
-      persist(`Saved Water Baptism record for ${name}`);
+      saveState(state);
+      saveAltarToCloud(activeSection, dIdx, newBap);
+      showToast(`Saved Water Baptism record for ${name}`);
       renderAltarTab();
     });
 

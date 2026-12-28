@@ -461,23 +461,50 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
       const incDay = incDays[i];
       if (!curDay || !incDay) continue;
 
-      const existingIds = new Set((curDay.participants || []).map((p) => p.id));
-      (incDay.participants || []).forEach((p) => {
-        if (p && p.id && !existingIds.has(p.id)) {
-          curDay.participants.push(p);
-          existingIds.add(p.id);
-          addedParticipants++;
-        }
-      });
+      const deletedSet = new Set([
+        ...(Array.isArray(curDay.deletedIds) ? curDay.deletedIds : []),
+        ...(Array.isArray(incDay.deletedIds) ? incDay.deletedIds : [])
+      ]);
+      curDay.deletedIds = Array.from(deletedSet);
 
-      if (!curDay.altarRecords) curDay.altarRecords = [];
-      const existingAltarIds = new Set(curDay.altarRecords.map((a) => a.id));
-      (incDay.altarRecords || []).forEach((a) => {
-        if (a && a.id && !existingAltarIds.has(a.id)) {
-          curDay.altarRecords.push(a);
-          existingAltarIds.add(a.id);
+      const partMap = new Map();
+      const addPart = (p) => {
+        if (!p || !p.id || deletedSet.has(p.id)) return;
+        const prev = partMap.get(p.id);
+        if (!prev) {
+          partMap.set(p.id, p);
+        } else {
+          const prevTs = new Date(prev.updatedAt || prev.createdAt || 0).getTime();
+          const newTs = new Date(p.updatedAt || p.createdAt || 0).getTime();
+          if (newTs >= prevTs) partMap.set(p.id, p);
         }
-      });
+      };
+      (curDay.participants || []).forEach(addPart);
+      if (curDay.participants_by_id && typeof curDay.participants_by_id === 'object') {
+        Object.values(curDay.participants_by_id).forEach(addPart);
+      }
+      const beforeCount = partMap.size;
+      (incDay.participants || []).forEach(addPart);
+      if (incDay.participants_by_id && typeof incDay.participants_by_id === 'object') {
+        Object.values(incDay.participants_by_id).forEach(addPart);
+      }
+      curDay.participants = Array.from(partMap.values());
+      addedParticipants += Math.max(0, curDay.participants.length - beforeCount);
+
+      const altarMap = new Map();
+      const addAltar = (a) => {
+        if (!a || !a.id || deletedSet.has(a.id)) return;
+        altarMap.set(a.id, a);
+      };
+      (curDay.altarRecords || []).forEach(addAltar);
+      if (curDay.altar_by_id && typeof curDay.altar_by_id === 'object') {
+        Object.values(curDay.altar_by_id).forEach(addAltar);
+      }
+      (incDay.altarRecords || []).forEach(addAltar);
+      if (incDay.altar_by_id && typeof incDay.altar_by_id === 'object') {
+        Object.values(incDay.altar_by_id).forEach(addAltar);
+      }
+      curDay.altarRecords = Array.from(altarMap.values());
 
       // Merge headcounts (use headcountsUpdatedAt when available, otherwise take higher/non-zero)
       if (incDay.headcounts) {
