@@ -2366,6 +2366,8 @@
         const pushedOk = await pushLocalChangesAtomically();
         if (!pushedOk) return;
         await pullFromCloud(false);
+        const totalAll = computeAllSectionsSummary().grandTotals.general.total;
+        showToast(`Cloud Sync Complete! All devices now match (Total: ${totalAll})`);
       } finally {
         syncBtn.classList.remove('is-syncing');
         syncBtn.textContent = 'Sync';
