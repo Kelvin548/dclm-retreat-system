@@ -122,14 +122,14 @@
         </div>
         <div class="form-group">
           <label for="loginEmail">Gmail Address *</label>
-          <input type="email" id="loginEmail" required placeholder="e.g. yourname@gmail.com" />
+          <input type="email" id="loginEmail" required placeholder="e.g. yourname@gmail.com" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" />
         </div>
         <div class="form-group">
           <label for="loginPassword">Password *</label>
-          <input type="password" id="loginPassword" required placeholder="Enter your password" />
+          <input type="password" id="loginPassword" required placeholder="Enter your password" autocomplete="current-password" autocapitalize="none" autocorrect="off" />
         </div>
         <div id="loginErrorMsg" class="status-banner error-banner hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block">Sign In to Portal</button>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">Sign In to Portal</button>
       </form>
 
       <!-- Register Form -->
@@ -140,7 +140,7 @@
         </div>
         <div class="form-group">
           <label for="regUserEmail">Gmail Address *</label>
-          <input type="email" id="regUserEmail" required placeholder="e.g. kwame@gmail.com" />
+          <input type="email" id="regUserEmail" required placeholder="e.g. kwame@gmail.com" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" />
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -172,7 +172,7 @@
           </div>
         </div>
         <div id="regErrorMsg" class="status-banner error-banner hidden"></div>
-        <button type="submit" class="btn btn-secondary btn-block">Register &amp; Enter Portal</button>
+        <button type="submit" id="regSubmitBtn" class="btn btn-secondary btn-block">Register &amp; Enter Portal</button>
       </form>
     </div>
   </div>

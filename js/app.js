@@ -2798,75 +2798,145 @@
       $('#loginForm').classList.add('hidden');
     });
 
+    async function fetchUsersFastFromCloud() {
+      const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+      if (!url || !navigator.onLine) return;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const [uRes, byIdRes] = await Promise.all([
+          fetch(`${url}/retreatData/users.json?t=${Date.now()}`, { cache: 'no-store', signal: controller.signal }),
+          fetch(`${url}/retreatData/users_by_id.json?t=${Date.now()}`, { cache: 'no-store', signal: controller.signal })
+        ]);
+        const uList = uRes.ok ? (await uRes.json()) : [];
+        const uMap = byIdRes.ok ? (await byIdRes.json()) : {};
+        const incoming = [
+          ...(Array.isArray(uList) ? uList : (uList && typeof uList === 'object' ? Object.values(uList) : [])),
+          ...(uMap && typeof uMap === 'object' ? Object.values(uMap) : [])
+        ];
+        if (!Array.isArray(state.users)) state.users = [];
+        if (!state.users_by_id) state.users_by_id = {};
+        incoming.forEach((incU) => {
+          if (!incU || !(incU.email || '').trim()) return;
+          const incEmail = incU.email.trim().toLowerCase();
+          const idx = state.users.findIndex((u) => (u.email || '').trim().toLowerCase() === incEmail);
+          if (idx === -1) {
+            state.users.push(incU);
+          } else if (Number(incU.updatedAt || 0) >= Number(state.users[idx].updatedAt || 0)) {
+            state.users[idx] = { ...state.users[idx], ...incU };
+          }
+          if (incU.id) state.users_by_id[incU.id] = incU;
+        });
+        saveState(state);
+      } catch (err) {
+        console.warn('Fast user sync skipped/timed out:', err);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     $('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = $('#loginErrorMsg');
+      const submitBtn = $('#loginSubmitBtn');
       errEl.classList.add('hidden');
-      await pullFromCloud(true);
-
-      const role = $('#loginRole').value;
-      const email = $('#loginEmail').value.trim().toLowerCase();
-      const password = $('#loginPassword').value;
-
-      const user = (state.users || []).find(
-        (u) => u.email.toLowerCase() === email && u.password === password && u.role === role
-      );
-      if (!user) {
-        errEl.textContent = 'Invalid Gmail, password, or selected role. If you are new, click "New Leader Registration".';
-        errEl.classList.remove('hidden');
-        return;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Signing in...';
       }
+      try {
+        await fetchUsersFastFromCloud();
 
-      user.lastActive = new Date().toISOString();
-      currentUser = user;
-      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
-      saveState(state);
-      saveUserToCloud(user);
-      showToast(`Welcome, ${user.name}`);
-      applyAuthSession();
+        const email = ($('#loginEmail').value || '').trim().toLowerCase();
+        const password = $('#loginPassword').value || '';
+
+        const user = (state.users || []).find(
+          (u) =>
+            u &&
+            (u.email || '').trim().toLowerCase() === email &&
+            (u.password === password || u.password === password.trim())
+        );
+        if (!user) {
+          errEl.textContent = 'Invalid Gmail or password. Check for extra spaces, or click "New Leader Registration" if you are new.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        user.lastActive = new Date().toISOString();
+        currentUser = user;
+        localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+        saveState(state);
+        saveUserToCloud(user);
+        showToast(`Welcome, ${user.name}`);
+        applyAuthSession();
+        if (state.firebaseUrl) pullFromCloud(true);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Sign In to Portal';
+        }
+      }
     });
 
     $('#registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = $('#regErrorMsg');
+      const submitBtn = $('#regSubmitBtn');
       errEl.classList.add('hidden');
-      await pullFromCloud(true);
-
-      const name = $('#regUserName').value.trim();
-      const email = $('#regUserEmail').value.trim().toLowerCase();
-      const phone = $('#regUserPhone').value.trim();
-      const role = $('#regUserRole').value;
-      const section = role === 'head_usher' ? 'all' : $('#regUserSection').value;
-      const password = $('#regUserPassword').value;
-
-      if ((state.users || []).some((u) => u.email.toLowerCase() === email)) {
-        errEl.textContent = 'This Gmail is already registered. Please sign in instead.';
-        errEl.classList.remove('hidden');
-        return;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Registering...';
       }
+      try {
+        await fetchUsersFastFromCloud();
 
-      const newUser = {
-        id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        email,
-        phone,
-        password,
-        role,
-        section,
-        updatedAt: Date.now(),
-        lastActive: new Date().toISOString()
-      };
-      if (!state.users) state.users = [];
-      state.users.push(newUser);
-      if (!state.users_by_id) state.users_by_id = {};
-      state.users_by_id[newUser.id] = newUser;
-      currentUser = newUser;
-      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(newUser));
-      e.target.reset();
-      saveState(state);
-      await saveUserToCloud(newUser);
-      showToast(`Registered & signed in as ${name}`);
-      applyAuthSession();
+        const name = ($('#regUserName').value || '').trim();
+        const email = ($('#regUserEmail').value || '').trim().toLowerCase();
+        const phone = ($('#regUserPhone').value || '').trim();
+        const role = $('#regUserRole').value;
+        const section = role === 'head_usher' ? 'all' : $('#regUserSection').value;
+        const password = ($('#regUserPassword').value || '').trim();
+
+        if (!email) {
+          errEl.textContent = 'Please enter a valid Gmail address.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if ((state.users || []).some((u) => u && (u.email || '').trim().toLowerCase() === email)) {
+          errEl.textContent = 'This Gmail is already registered. Please sign in instead.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const newUser = {
+          id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          email,
+          phone,
+          password,
+          role,
+          section,
+          updatedAt: Date.now(),
+          lastActive: new Date().toISOString()
+        };
+        if (!state.users) state.users = [];
+        state.users.push(newUser);
+        if (!state.users_by_id) state.users_by_id = {};
+        state.users_by_id[newUser.id] = newUser;
+        currentUser = newUser;
+        localStorage.setItem(SESSION_USER_KEY, JSON.stringify(newUser));
+        e.target.reset();
+        saveState(state);
+        await saveUserToCloud(newUser);
+        showToast(`Registered & signed in as ${name}`);
+        applyAuthSession();
+        if (state.firebaseUrl) pullFromCloud(true);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Register & Enter Portal';
+        }
+      }
     });
 
     $('#logoutBtn').addEventListener('click', () => {
