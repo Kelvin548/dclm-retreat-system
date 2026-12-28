@@ -308,10 +308,22 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const incoming = await res.json();
       if (incoming && incoming.sectionsData) {
+        if (incoming.programId && state.programId && incoming.programId !== state.programId) {
+          incoming.firebaseUrl = state.firebaseUrl;
+          state = incoming;
+          saveState(state);
+          updateProgramChrome();
+          if (!silent || !isUserEditingField()) {
+            refreshCurrentView();
+          }
+          if (!silent) showToast(`Synced active program: ${state.meta?.division || state.programId}`);
+          return;
+        }
         const { merged, addedParticipants } = mergeAppData(state, incoming, true, dirtySessionFields);
         merged.firebaseUrl = state.firebaseUrl;
         state = merged;
         saveState(state);
+        updateProgramChrome();
         if ($('#saveIndicator')) $('#saveIndicator').textContent = 'Pulled from Cloud';
         if (!silent) {
           showToast(
@@ -589,7 +601,29 @@
     return active ? active.dataset.tab : 'overview';
   }
 
+  function getEventShortTitle() {
+    const div = (state.meta && state.meta.division) || '';
+    const parts = div.split('—');
+    return (parts.length > 1 ? parts[parts.length - 1] : div).trim() || 'Retreat System';
+  }
+
+  function updateProgramChrome() {
+    const m = state.meta || {};
+    const eventShort = getEventShortTitle();
+    document.title = `DCLM Mampong Division — ${eventShort}`;
+    if ($('#sidebarBrandSub')) $('#sidebarBrandSub').textContent = eventShort;
+    if ($('#navProgrammeLabel')) $('#navProgrammeLabel').textContent = `${eventShort} Outline`;
+    if ($('#qrObsSubtitle')) $('#qrObsSubtitle').textContent = `${m.division || 'DCLM Mampong Division'}`;
+    if ($('#authBrandSub')) $('#authBrandSub').textContent = `${eventShort} • Attendance & Registration`;
+    if ($('#topbarSubtitle')) $('#topbarSubtitle').textContent = `${m.ministry} • ${m.division}`;
+    const activeTab = getActiveTab();
+    if (activeTab === 'programme' && $('#topbarTitle')) {
+      $('#topbarTitle').textContent = `${eventShort} Programme Outline`;
+    }
+  }
+
   function refreshCurrentView() {
+    updateProgramChrome();
     const tab = getActiveTab();
     if (tab === 'overview') renderOverview();
     if (tab === 'programme') renderProgrammeOutline();
@@ -609,7 +643,7 @@
   function switchTab(tabName) {
     $$('.nav-item').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
     $$('.tab-panel').forEach((panel) => panel.classList.toggle('active', panel.id === `tab-${tabName}`));
-    $('#topbarTitle').textContent = TAB_TITLES[tabName] || 'Retreat System';
+    $('#topbarTitle').textContent = tabName === 'programme' ? `${getEventShortTitle()} Programme Outline` : (TAB_TITLES[tabName] || 'Retreat System');
     $('#sidebar').classList.remove('open');
     refreshCurrentView();
     if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'pa-report', 'corps-report', 'report', 'users'].includes(tabName)) {
@@ -651,11 +685,12 @@
       renderProgrammeOutline();
     });
 
+    const eventTitle = getEventShortTitle().toUpperCase();
     const titles = {
-      youth: '2026 DECEMBER RETREAT PROGRAMME (YOUTHS)',
-      adult: '2026 DECEMBER RETREAT PROGRAMME (ADULT)',
-      campus: '2026 DECEMBER RETREAT DLCF PROGRAMME (CAMPUS)',
-      children: '2026 NATIONAL DECEMBER RETREAT PROGRAMME (CHILDREN)'
+      youth: `${eventTitle} PROGRAMME (YOUTHS)`,
+      adult: `${eventTitle} PROGRAMME (ADULT)`,
+      campus: `${eventTitle} DLCF PROGRAMME (CAMPUS)`,
+      children: `${eventTitle} PROGRAMME (CHILDREN)`
     };
     $('#progOutlineHeading').textContent = titles[activeSection] || titles.youth;
 
@@ -1306,13 +1341,14 @@
 
     const all = computeAllSectionsSummary();
     let daySummaries, totals;
+    const eventTitle = getEventShortTitle().toUpperCase();
     if (activeResultsFilter === 'all') {
-      $('#resultsTableHeading').textContent = '2026 DECEMBER RETREAT — ALL SECTIONS COMBINED (GRAND TOTAL)';
+      $('#resultsTableHeading').textContent = `${eventTitle} — ALL SECTIONS COMBINED (GRAND TOTAL)`;
       daySummaries = all.combinedDays;
       totals = all.grandTotals;
       $('#sectionSplitCard').classList.remove('hidden');
     } else {
-      $('#resultsTableHeading').textContent = `2026 DECEMBER RETREAT — ${getSectionLabel(activeResultsFilter).toUpperCase()}`;
+      $('#resultsTableHeading').textContent = `${eventTitle} — ${getSectionLabel(activeResultsFilter).toUpperCase()}`;
       daySummaries = all.bySection[activeResultsFilter].daySummaries;
       totals = all.bySection[activeResultsFilter].totals;
       $('#sectionSplitCard').classList.add('hidden');
@@ -2637,9 +2673,10 @@
   function exportExcelSummaryCsv() {
     const all = computeAllSectionsSummary();
     const isAll = activeResultsFilter === 'all';
+    const eventTitle = getEventShortTitle().toUpperCase();
     const title = isAll
-      ? '2026 DECEMBER RETREAT ALL SECTIONS COMBINED'
-      : `2026 DECEMBER RETREAT ${getSectionLabel(activeResultsFilter).toUpperCase()}`;
+      ? `${eventTitle} ALL SECTIONS COMBINED`
+      : `${eventTitle} ${getSectionLabel(activeResultsFilter).toUpperCase()}`;
     const daySummaries = isAll ? all.combinedDays : all.bySection[activeResultsFilter].daySummaries;
     const totals = isAll ? all.grandTotals : all.bySection[activeResultsFilter].totals;
 
@@ -3184,7 +3221,7 @@
 
         ctx.fillStyle = '#cf1e28';
         ctx.font = 'bold 21px Segoe UI, Arial, sans-serif';
-        ctx.fillText('MAMPONG DIVISION • 2026 DECEMBER RETREAT', canvas.width / 2, 202);
+        ctx.fillText(`MAMPONG DIVISION • ${getEventShortTitle().toUpperCase()}`, canvas.width / 2, 202);
 
         ctx.fillStyle = '#0f1f3d';
         ctx.font = 'bold 20px Segoe UI, Arial, sans-serif';
@@ -3265,7 +3302,7 @@
           <body>
             <div class="box">
               <h1>DEEPER CHRISTIAN LIFE MINISTRY</h1>
-              <h2>MAMPONG DIVISION • 2026 DECEMBER RETREAT</h2>
+              <h2>MAMPONG DIVISION • ${escapeHtml(getEventShortTitle().toUpperCase())}</h2>
               <p><strong>SECTION &amp; UNIT OBSERVATION PORTAL</strong><br/>Scan this QR code with your phone camera to select your section or unit (<strong>Youth, Campus, Children, Adult, Security, Welfare, or Prayer Band</strong>) and submit observations, challenges, conclusions &amp; recommendations.</p>
               <img class="qr" src="${qrImgUrl}" onload="setTimeout(() => window.print(), 300)" />
               <div class="url">${obsUrl}</div>

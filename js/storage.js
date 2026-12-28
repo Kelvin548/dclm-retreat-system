@@ -499,6 +499,13 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
   const merged = JSON.parse(JSON.stringify(current));
   let addedParticipants = 0;
 
+  if (preferIncoming && incoming.meta) {
+    merged.meta = { ...merged.meta, ...incoming.meta };
+  }
+  if (preferIncoming && incoming.programId) {
+    merged.programId = incoming.programId;
+  }
+
   if (Array.isArray(incoming.districts)) {
     incoming.districts.forEach((d) => {
       if (d && !merged.districts.includes(d)) merged.districts.push(d);
