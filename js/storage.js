@@ -341,12 +341,45 @@ function createEmptySectionObs() {
   };
 }
 
+function createDefaultPaReport() {
+  return {
+    subtitle: 'ACTIVITY AND FINANCIAL ACCOUNTABILITY REPORT',
+    summary:
+      'This report presents an account of the workers involved, the approved budget, items recorded as purchased, successes achieved, challenges encountered and recommendations for improving the performance of the P.A. section and future programmes.',
+    introduction:
+      "The purpose of this report is to document the programme's human-resource support, financial records and general performance. It also identifies areas that require attention to strengthen the planning and delivery of future activities.",
+    workers: [],
+    totalBudget: '',
+    amountApproved: '',
+    approvalNote: '',
+    items: [],
+    successes: '',
+    challenges: '',
+    recommendations: '',
+    conclusion: '',
+    finalRemarks: '',
+    preparedBy: '',
+    position: 'P.A. Section',
+    reportDate: '',
+    updatedAt: 0
+  };
+}
+
 function createDefaultState() {
   const districts = [...DEFAULT_DISTRICTS];
   const sessions = [...DEFAULT_SESSIONS];
 
   const sectionsData = {};
   const sectionObservations = {};
+  if (!merged.paReport) merged.paReport = createDefaultPaReport();
+  if (incoming.paReport && typeof incoming.paReport === 'object') {
+    const curPaTs = Number(merged.paReport.updatedAt || 0);
+    const incPaTs = Number(incoming.paReport.updatedAt || 0);
+    if (preferIncoming ? incPaTs >= curPaTs : incPaTs > curPaTs) {
+      merged.paReport = { ...createDefaultPaReport(), ...incoming.paReport };
+    }
+  }
+
   SECTIONS.forEach((sec) => {
     sectionsData[sec.id] = createSectionDays(sec.id, districts);
   });
@@ -374,6 +407,7 @@ function createDefaultState() {
     defaultSessions: sessions,
     sectionsData,
     sectionObservations,
+    paReport: createDefaultPaReport(),
     overall: createEmptySectionObs()
   };
 }
@@ -398,6 +432,9 @@ function loadState() {
     REPORT_UNITS.forEach((s) => {
       if (!parsed.sectionObservations[s.id]) parsed.sectionObservations[s.id] = createEmptySectionObs();
     });
+    if (!parsed.paReport) {
+      parsed.paReport = createDefaultPaReport();
+    }
     return parsed;
   } catch (err) {
     console.error('Failed to load state:', err);
@@ -461,6 +498,15 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
       }
     }
   });
+
+  if (!merged.paReport) merged.paReport = createDefaultPaReport();
+  if (incoming.paReport && typeof incoming.paReport === 'object') {
+    const curPaTs = Number(merged.paReport.updatedAt || 0);
+    const incPaTs = Number(incoming.paReport.updatedAt || 0);
+    if (preferIncoming ? incPaTs >= curPaTs : incPaTs > curPaTs) {
+      merged.paReport = { ...createDefaultPaReport(), ...incoming.paReport };
+    }
+  }
 
   SECTIONS.forEach((sec) => {
     const curDays = merged.sectionsData[sec.id] || [];

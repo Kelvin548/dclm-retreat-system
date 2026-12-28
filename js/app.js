@@ -576,6 +576,7 @@
     attendance: 'Daily Session Attendance',
     results: 'Results & Organized Master Records',
     observations: 'Daily Notes, Preachers & General Observations',
+    'pa-report': 'P.A. Report — Activity & Financial Accountability',
     report: 'Daily & 5-Day Official Reports',
     users: 'Head Usher Monitor & User Management',
     sync: 'Cloud Sync, Export & Merge',
@@ -596,6 +597,7 @@
     if (tab === 'attendance') renderAttendance();
     if (tab === 'results') renderResults();
     if (tab === 'observations') renderObservations();
+    if (tab === 'pa-report') renderPaReport();
     if (tab === 'report') renderReport();
     if (tab === 'users') renderUsersMonitor();
     if (tab === 'sync') renderSyncTab();
@@ -608,7 +610,7 @@
     $('#topbarTitle').textContent = TAB_TITLES[tabName] || 'Retreat System';
     $('#sidebar').classList.remove('open');
     refreshCurrentView();
-    if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'report', 'users'].includes(tabName)) {
+    if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'pa-report', 'report', 'users'].includes(tabName)) {
       pullFromCloud(true);
     }
   }
@@ -1968,7 +1970,297 @@
 
       ${sectionsHtml}
       ${secObsReportHtml || '<p><em>No section observations submitted yet.</em></p>'}
+      ${hasPaReportData(state.paReport) ? `<div style="page-break-before:always;margin-top:24px;border-top:2px solid #cbd5e1;padding-top:16px;">${buildPaReportHtml(state.paReport)}</div>` : ''}
     `;
+  }
+
+  /* ---------------- P.A. Report (Template & Accountability) ---------------- */
+  function getPaReport() {
+    if (!state.paReport) state.paReport = createDefaultPaReport();
+    if (!Array.isArray(state.paReport.workers)) state.paReport.workers = [];
+    if (!Array.isArray(state.paReport.items)) state.paReport.items = [];
+    return state.paReport;
+  }
+
+  function hasPaReportData(pa) {
+    if (!pa) return false;
+    return Boolean(
+      (pa.workers && pa.workers.length) ||
+      (pa.items && pa.items.length) ||
+      pa.totalBudget ||
+      pa.amountApproved ||
+      pa.successes ||
+      pa.challenges ||
+      pa.recommendations ||
+      pa.conclusion ||
+      pa.finalRemarks ||
+      pa.preparedBy
+    );
+  }
+
+  function formatGhc(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return '0.00';
+    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatTitledLinesHtml(text) {
+    const lines = String(text || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) return '<p><em>None recorded.</em></p>';
+    return lines
+      .map((line) => {
+        const idx = line.indexOf(':');
+        if (idx > 0 && idx < 60) {
+          const title = line.slice(0, idx).trim();
+          const body = line.slice(idx + 1).trim();
+          return `<p style="margin:6px 0;"><strong>${escapeHtml(title)}:</strong> ${escapeHtml(body)}</p>`;
+        }
+        return `<p style="margin:6px 0;">${escapeHtml(line)}</p>`;
+      })
+      .join('');
+  }
+
+  function computePaTotals(pa) {
+    const items = Array.isArray(pa.items) ? pa.items : [];
+    const totalExpenditure = items.reduce((sum, it) => {
+      const t = Number(it.total);
+      return sum + (Number.isFinite(t) ? t : 0);
+    }, 0);
+    const approved = Number(pa.amountApproved || pa.totalBudget || 0);
+    const balance = (Number.isFinite(approved) ? approved : 0) - totalExpenditure;
+    return { totalExpenditure, balance };
+  }
+
+  function buildPaReportHtml(pa) {
+    const p = pa || createDefaultPaReport();
+    const { totalExpenditure, balance } = computePaTotals(p);
+
+    const workerRows = (p.workers || []).length
+      ? p.workers
+          .map(
+            (w, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="text-align:left;">${escapeHtml(w.name || '')}</td>
+            <td style="text-align:left;">${escapeHtml(w.section || '')}</td>
+          </tr>`
+          )
+          .join('')
+      : '<tr><td colspan="3">No workers recorded yet.</td></tr>';
+
+    const itemRows = (p.items || []).length
+      ? p.items
+          .map(
+            (it, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="text-align:left;">${escapeHtml(it.item || '')}</td>
+            <td>${escapeHtml(it.quantity || '')}</td>
+            <td style="text-align:right;">${formatGhc(it.amount)}</td>
+            <td style="text-align:right;">${formatGhc(it.total)}</td>
+          </tr>`
+          )
+          .join('')
+      : '<tr><td colspan="5">No items purchased recorded yet.</td></tr>';
+
+    return `
+      <div class="rep-header">
+        <h2>P.A REPORT</h2>
+        <h3>${escapeHtml(p.subtitle || 'ACTIVITY AND FINANCIAL ACCOUNTABILITY REPORT')}</h3>
+        <div style="font-size:0.85rem;color:var(--muted);margin-top:4px;">${escapeHtml(state.meta.division)} • ${escapeHtml(state.meta.programName)}</div>
+      </div>
+
+      ${p.summary ? `<p>${escapeHtml(p.summary)}</p>` : ''}
+
+      <h3 class="rep-section-title">1.0 INTRODUCTION</h3>
+      <p>${escapeHtml(p.introduction || '')}</p>
+
+      <h3 class="rep-section-title">2.0 HUMAN RESOURCE / WORKERS</h3>
+      <table class="rep-table" style="font-size:0.85rem;">
+        <thead><tr><th style="width:55px;">No.</th><th style="text-align:left;">Name</th><th style="text-align:left;">Section</th></tr></thead>
+        <tbody>${workerRows}</tbody>
+      </table>
+
+      <h3 class="rep-section-title">3.0 BUDGET AND FINANCIAL APPROVAL</h3>
+      <p style="margin:4px 0;"><strong>Total budget:</strong> GH&#8373;${formatGhc(p.totalBudget)}</p>
+      <p style="margin:4px 0;"><strong>Amount approved:</strong> GH&#8373;${formatGhc(p.amountApproved)}</p>
+      ${p.approvalNote ? `<p style="margin:6px 0;">${escapeHtml(p.approvalNote)}</p>` : ''}
+
+      <h3 class="rep-section-title">4.0 ITEMS PURCHASED</h3>
+      <table class="rep-table" style="font-size:0.85rem;">
+        <thead>
+          <tr>
+            <th style="width:55px;">No.</th>
+            <th style="text-align:left;">Item</th>
+            <th>Quantity</th>
+            <th style="text-align:right;">Amount (GH&#8373;)</th>
+            <th style="text-align:right;">Total (GH&#8373;)</th>
+          </tr>
+        </thead>
+        <tbody>${itemRows}</tbody>
+      </table>
+      <p style="margin:6px 0 2px;"><strong>Total expenditure:</strong> GH&#8373;${formatGhc(totalExpenditure)}</p>
+      <p style="margin:2px 0 10px;"><strong>Balance remaining:</strong> GH&#8373;${formatGhc(balance)}</p>
+
+      <h3 class="rep-section-title">5.0 SUCCESSES ACHIEVED</h3>
+      ${formatTitledLinesHtml(p.successes)}
+
+      <h3 class="rep-section-title">6.0 CHALLENGES ENCOUNTERED</h3>
+      ${formatTitledLinesHtml(p.challenges)}
+
+      <h3 class="rep-section-title">7.0 RECOMMENDATIONS</h3>
+      ${formatTitledLinesHtml(p.recommendations)}
+
+      <h3 class="rep-section-title">8.0 CONCLUSION</h3>
+      <p>${escapeHtml(p.conclusion || '—')}</p>
+
+      <h3 class="rep-section-title">9.0 FINAL REMARKS</h3>
+      <p>${escapeHtml(p.finalRemarks || '—')}</p>
+
+      <div style="margin-top:22px;padding-top:12px;border-top:1px solid #cbd5e1;font-size:0.9rem;">
+        <p style="margin:4px 0;"><strong>Prepared by:</strong> ${escapeHtml(p.preparedBy || '____________________________')}</p>
+        <p style="margin:4px 0;"><strong>Position:</strong> ${escapeHtml(p.position || 'P.A. Section')}</p>
+        <p style="margin:10px 0 4px;"><strong>Signature:</strong> ________________________________</p>
+        <p style="margin:4px 0;"><strong>Date:</strong> ${escapeHtml(p.reportDate || '____________________')}</p>
+      </div>
+    `;
+  }
+
+  function renderPaReportTables() {
+    const pa = getPaReport();
+    const wTbody = $('#paWorkersTable tbody');
+    if (wTbody) {
+      wTbody.innerHTML = pa.workers.length
+        ? pa.workers
+            .map(
+              (w, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><input type="text" class="input-sm pa-worker-name" data-idx="${idx}" value="${escapeHtml(w.name || '')}" placeholder="Worker name" style="width:100%;" /></td>
+            <td><input type="text" class="input-sm pa-worker-sec" data-idx="${idx}" value="${escapeHtml(w.section || '')}" placeholder="e.g. Adult, Youth, General" style="width:100%;" /></td>
+            <td><button type="button" class="btn btn-outline btn-xs pa-del-worker" data-idx="${idx}">Remove</button></td>
+          </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No workers added. Click "+ Add Worker" above.</td></tr>';
+    }
+
+    const iTbody = $('#paItemsTable tbody');
+    if (iTbody) {
+      iTbody.innerHTML = pa.items.length
+        ? pa.items
+            .map(
+              (it, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><input type="text" class="input-sm pa-item-name" data-idx="${idx}" value="${escapeHtml(it.item || '')}" placeholder="Item name" style="width:100%;" /></td>
+            <td><input type="text" class="input-sm pa-item-qty" data-idx="${idx}" value="${escapeHtml(it.quantity || '')}" placeholder="e.g. 2 or 12 pieces" style="width:100%;" /></td>
+            <td><input type="number" step="0.01" class="input-sm pa-item-amt" data-idx="${idx}" value="${escapeHtml(it.amount ?? '')}" placeholder="0.00" style="width:100%;" /></td>
+            <td><input type="number" step="0.01" class="input-sm pa-item-tot" data-idx="${idx}" value="${escapeHtml(it.total ?? '')}" placeholder="0.00" style="width:100%;" /></td>
+            <td><button type="button" class="btn btn-outline btn-xs pa-del-item" data-idx="${idx}">Remove</button></td>
+          </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No items added. Click "+ Add Item" above.</td></tr>';
+    }
+
+    updatePaLivePreview();
+  }
+
+  function updatePaLivePreview() {
+    const pa = getPaReport();
+    const { totalExpenditure, balance } = computePaTotals(pa);
+    if ($('#paLiveExpenditure')) $('#paLiveExpenditure').textContent = `GH₵${formatGhc(totalExpenditure)}`;
+    if ($('#paLiveBalance')) $('#paLiveBalance').textContent = `GH₵${formatGhc(balance)}`;
+    if ($('#paReportDocument')) $('#paReportDocument').innerHTML = buildPaReportHtml(pa);
+  }
+
+  function renderPaReport() {
+    const pa = getPaReport();
+    if ($('#paSubtitleInput')) $('#paSubtitleInput').value = pa.subtitle || '';
+    if ($('#paPositionInput')) $('#paPositionInput').value = pa.position || 'P.A. Section';
+    if ($('#paSummaryInput')) $('#paSummaryInput').value = pa.summary || '';
+    if ($('#paIntroInput')) $('#paIntroInput').value = pa.introduction || '';
+    if ($('#paTotalBudgetInput')) $('#paTotalBudgetInput').value = pa.totalBudget ?? '';
+    if ($('#paAmountApprovedInput')) $('#paAmountApprovedInput').value = pa.amountApproved ?? '';
+    if ($('#paApprovalNoteInput')) $('#paApprovalNoteInput').value = pa.approvalNote || '';
+    if ($('#paSuccessesInput')) $('#paSuccessesInput').value = pa.successes || '';
+    if ($('#paChallengesInput')) $('#paChallengesInput').value = pa.challenges || '';
+    if ($('#paRecommendationsInput')) $('#paRecommendationsInput').value = pa.recommendations || '';
+    if ($('#paConclusionInput')) $('#paConclusionInput').value = pa.conclusion || '';
+    if ($('#paFinalRemarksInput')) $('#paFinalRemarksInput').value = pa.finalRemarks || '';
+    if ($('#paPreparedByInput')) $('#paPreparedByInput').value = pa.preparedBy || '';
+    if ($('#paReportDateInput')) $('#paReportDateInput').value = pa.reportDate || '';
+    renderPaReportTables();
+  }
+
+  async function patchPaReportToCloud() {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !navigator.onLine) return false;
+    try {
+      const pa = getPaReport();
+      await fetch(`${url}/retreatData/paReport.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pa)
+      });
+      return true;
+    } catch (e) {
+      console.warn('PA Report cloud patch failed:', e);
+      return false;
+    }
+  }
+
+  function savePaReportFromInputs(notify = false) {
+    const pa = getPaReport();
+    pa.subtitle = ($('#paSubtitleInput')?.value || '').trim();
+    pa.position = ($('#paPositionInput')?.value || '').trim();
+    pa.summary = ($('#paSummaryInput')?.value || '').trim();
+    pa.introduction = ($('#paIntroInput')?.value || '').trim();
+    pa.totalBudget = ($('#paTotalBudgetInput')?.value || '').trim();
+    pa.amountApproved = ($('#paAmountApprovedInput')?.value || '').trim();
+    pa.approvalNote = ($('#paApprovalNoteInput')?.value || '').trim();
+    pa.successes = $('#paSuccessesInput')?.value || '';
+    pa.challenges = $('#paChallengesInput')?.value || '';
+    pa.recommendations = $('#paRecommendationsInput')?.value || '';
+    pa.conclusion = $('#paConclusionInput')?.value || '';
+    pa.finalRemarks = $('#paFinalRemarksInput')?.value || '';
+    pa.preparedBy = ($('#paPreparedByInput')?.value || '').trim();
+    pa.reportDate = ($('#paReportDateInput')?.value || '').trim();
+    pa.updatedAt = Date.now();
+    saveState(state);
+    updatePaLivePreview();
+    if (notify) {
+      patchPaReportToCloud().then((ok) => {
+        showToast(ok ? 'P.A. Report saved & synced to cloud!' : 'P.A. Report saved locally');
+      });
+    } else {
+      scheduleCloudPush();
+    }
+  }
+
+  function exportPaWordDoc() {
+    savePaReportFromInputs(false);
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+            xmlns:w="urn:schemas-microsoft-com:office:word"
+            xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"><title>P.A Report</title>
+      <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+        table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+        th, td { border: 1px solid #888; padding: 5px 7px; }
+        th { background: #e2e8f0; }
+        h2, h3 { color: #1e3a8a; }
+      </style>
+      </head>
+      <body>${buildPaReportHtml(getPaReport())}</body>
+      </html>`;
+    downloadFile('PA-Report.doc', html, 'application/msword');
+    showToast('PA-Report.doc downloaded');
   }
 
   /* ---------------- Auth & Head Usher Monitor ---------------- */
@@ -2943,6 +3235,191 @@
       persist('Districts updated');
       populateDistrictSelects();
     });
+
+    // Switch to New Program / Retreat (Keep Templates, Districts & Users)
+    const switchProgBtn = $('#switchNewProgramBtn');
+    if (switchProgBtn) {
+      switchProgBtn.addEventListener('click', async () => {
+        const divTitle = ($('#newProgDivision')?.value || '').trim();
+        const progName = ($('#newProgName')?.value || '').trim();
+        const venue = ($('#newProgVenue')?.value || '').trim() || state.meta.venue;
+        const dates = ($('#newProgDates')?.value || '').trim();
+        if (!divTitle || !progName) {
+          showToast('Please enter the New Division/Event Title and Program Name/Theme.', 'error');
+          return;
+        }
+        if (
+          !confirm(
+            `Start "${divTitle}"?\n\nThis will clear the old program's participant, session, altar call, baptism, and report entries while keeping all your templates (including the P.A. Report template), districts, and registered leader/head usher accounts.`
+          )
+        ) {
+          return;
+        }
+        if ($('#newProgBackupCheck')?.checked) {
+          const stamp = new Date().toISOString().slice(0, 10);
+          downloadFile(`retreat-backup-${stamp}.json`, JSON.stringify(state, null, 2), 'application/json');
+        }
+
+        const keptUsers = Array.isArray(state.users) ? state.users : [];
+        const keptUsersById = state.users_by_id || {};
+        const keptDistricts = Array.isArray(state.districts) && state.districts.length ? state.districts : [...DEFAULT_DISTRICTS];
+        const keptFb = state.firebaseUrl;
+        const keptFlyer = state.flyerDataUrl || '';
+        const oldPa = getPaReport();
+        const freshPaTemplate = {
+          ...createDefaultPaReport(),
+          subtitle: oldPa.subtitle || 'ACTIVITY AND FINANCIAL ACCOUNTABILITY REPORT',
+          summary: oldPa.summary || createDefaultPaReport().summary,
+          introduction: oldPa.introduction || createDefaultPaReport().introduction,
+          position: oldPa.position || 'P.A. Section',
+          updatedAt: Date.now()
+        };
+
+        const nextState = createDefaultState();
+        nextState.firebaseUrl = keptFb;
+        nextState.users = keptUsers;
+        nextState.users_by_id = keptUsersById;
+        nextState.districts = keptDistricts;
+        nextState.flyerDataUrl = keptFlyer;
+        nextState.meta = {
+          ...state.meta,
+          division: divTitle,
+          programName: progName,
+          venue,
+          dates: dates || state.meta.dates
+        };
+        nextState.paReport = freshPaTemplate;
+
+        state = nextState;
+        saveState(state);
+        if (state.firebaseUrl) {
+          await pushToCloud(false);
+        }
+        $('#newProgDivision').value = '';
+        $('#newProgName').value = '';
+        $('#newProgDates').value = '';
+        renderSettings();
+        renderOverview();
+        showToast(`Switched to new program: ${divTitle}`);
+      });
+    }
+
+    // P.A. Report Event Listeners
+    const paTextIds = [
+      '#paSubtitleInput', '#paPositionInput', '#paSummaryInput', '#paIntroInput',
+      '#paTotalBudgetInput', '#paAmountApprovedInput', '#paApprovalNoteInput',
+      '#paSuccessesInput', '#paChallengesInput', '#paRecommendationsInput',
+      '#paConclusionInput', '#paFinalRemarksInput', '#paPreparedByInput', '#paReportDateInput'
+    ];
+    paTextIds.forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener('input', () => savePaReportFromInputs(false));
+    });
+
+    if ($('#addPaWorkerBtn')) {
+      $('#addPaWorkerBtn').addEventListener('click', () => {
+        const pa = getPaReport();
+        pa.workers.push({ name: '', section: '' });
+        pa.updatedAt = Date.now();
+        saveState(state);
+        renderPaReportTables();
+        scheduleCloudPush();
+      });
+    }
+
+    if ($('#paWorkersTable')) {
+      $('#paWorkersTable').addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.idx);
+        const pa = getPaReport();
+        if (!pa.workers[idx]) return;
+        if (e.target.classList.contains('pa-worker-name')) pa.workers[idx].name = e.target.value;
+        if (e.target.classList.contains('pa-worker-sec')) pa.workers[idx].section = e.target.value;
+        pa.updatedAt = Date.now();
+        saveState(state);
+        updatePaLivePreview();
+        scheduleCloudPush();
+      });
+      $('#paWorkersTable').addEventListener('click', (e) => {
+        const btn = e.target.closest('.pa-del-worker');
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        const pa = getPaReport();
+        pa.workers.splice(idx, 1);
+        pa.updatedAt = Date.now();
+        saveState(state);
+        renderPaReportTables();
+        scheduleCloudPush();
+      });
+    }
+
+    if ($('#addPaItemBtn')) {
+      $('#addPaItemBtn').addEventListener('click', () => {
+        const pa = getPaReport();
+        pa.items.push({ item: '', quantity: '', amount: '', total: '' });
+        pa.updatedAt = Date.now();
+        saveState(state);
+        renderPaReportTables();
+        scheduleCloudPush();
+      });
+    }
+
+    if ($('#paItemsTable')) {
+      $('#paItemsTable').addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.idx);
+        const pa = getPaReport();
+        if (!pa.items[idx]) return;
+        if (e.target.classList.contains('pa-item-name')) pa.items[idx].item = e.target.value;
+        if (e.target.classList.contains('pa-item-qty')) pa.items[idx].quantity = e.target.value;
+        if (e.target.classList.contains('pa-item-amt')) {
+          pa.items[idx].amount = e.target.value;
+          const q = Number(pa.items[idx].quantity);
+          const a = Number(e.target.value);
+          if (Number.isFinite(q) && q > 0 && Number.isFinite(a)) {
+            const calc = (q * a).toFixed(2);
+            pa.items[idx].total = calc;
+            const totEl = e.target.closest('tr')?.querySelector('.pa-item-tot');
+            if (totEl) totEl.value = calc;
+          }
+        }
+        if (e.target.classList.contains('pa-item-tot')) pa.items[idx].total = e.target.value;
+        pa.updatedAt = Date.now();
+        saveState(state);
+        updatePaLivePreview();
+        scheduleCloudPush();
+      });
+      $('#paItemsTable').addEventListener('click', (e) => {
+        const btn = e.target.closest('.pa-del-item');
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        const pa = getPaReport();
+        pa.items.splice(idx, 1);
+        pa.updatedAt = Date.now();
+        saveState(state);
+        renderPaReportTables();
+        scheduleCloudPush();
+      });
+    }
+
+    if ($('#savePaReportBtn')) {
+      $('#savePaReportBtn').addEventListener('click', () => savePaReportFromInputs(true));
+    }
+    if ($('#downloadPaWordBtn')) {
+      $('#downloadPaWordBtn').addEventListener('click', exportPaWordDoc);
+    }
+    if ($('#printPaReportBtn')) {
+      $('#printPaReportBtn').addEventListener('click', () => {
+        savePaReportFromInputs(false);
+        const win = window.open('', '_blank', 'width=850,height=950');
+        if (!win) {
+          window.print();
+          return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>P.A. Report</title><style>body{font-family:Calibri,Arial,sans-serif;padding:30px;color:#1e293b;line-height:1.5;}h2,h3{color:#1e3a8a;margin-top:16px;}table{width:100%;border-collapse:collapse;margin:10px 0;}th,td{border:1px solid #94a3b8;padding:6px 8px;}th{background:#f1f5f9;}@media print{body{padding:10px;}}</style></head><body>${buildPaReportHtml(getPaReport())}</body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 300);
+      });
+    }
   }
 
   // Init

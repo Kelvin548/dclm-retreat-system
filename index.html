@@ -210,6 +210,10 @@
           <span class="nav-icon">&#128220;</span>
           <span>Notes &amp; Preachers</span>
         </button>
+        <button class="nav-item" data-tab="pa-report">
+          <span class="nav-icon">&#127908;</span>
+          <span>P.A. Report</span>
+        </button>
         <button class="nav-item head-usher-only" data-tab="report">
           <span class="nav-icon">&#128196;</span>
           <span>Daily &amp; 5-Day Reports</span>
@@ -1013,6 +1017,166 @@
           </div>
         </section>
 
+        <!-- Tab: P.A. Report (Activity & Financial Accountability) -->
+        <section class="tab-panel" id="tab-pa-report">
+          <div class="report-toolbar card no-print">
+            <div>
+              <h3>P.A. Report — Activity &amp; Financial Accountability</h3>
+              <p class="helper-text">Reusable template for every program/retreat. Fill in workers, budget, items purchased, successes, challenges &amp; recommendations.</p>
+            </div>
+            <div class="toolbar-btns">
+              <button type="button" class="btn btn-primary" id="savePaReportBtn">Save P.A. Report</button>
+              <button type="button" class="btn btn-outline" id="downloadPaWordBtn">Download P.A. Word (.doc)</button>
+              <button type="button" class="btn btn-secondary" id="printPaReportBtn">Print / Save P.A. PDF</button>
+            </div>
+          </div>
+
+          <div class="card no-print">
+            <h3>Header &amp; 1.0 Introduction</h3>
+            <div class="form-stack">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="paSubtitleInput">Report Subtitle</label>
+                  <input type="text" id="paSubtitleInput" placeholder="ACTIVITY AND FINANCIAL ACCOUNTABILITY REPORT" />
+                </div>
+                <div class="form-group">
+                  <label for="paPositionInput">Position</label>
+                  <input type="text" id="paPositionInput" placeholder="P.A. Section" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="paSummaryInput">Opening Summary</label>
+                <textarea id="paSummaryInput" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="paIntroInput">1.0 Introduction</label>
+                <textarea id="paIntroInput" rows="2"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col-grid no-print">
+            <div class="card">
+              <div class="card-header-row">
+                <h3>2.0 Human Resource / Workers</h3>
+                <button type="button" class="btn btn-outline btn-xs" id="addPaWorkerBtn">+ Add Worker</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table" id="paWorkersTable">
+                  <thead>
+                    <tr>
+                      <th style="width:50px;">No.</th>
+                      <th>Name</th>
+                      <th>Section</th>
+                      <th style="width:70px;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>3.0 Budget and Financial Approval</h3>
+              <div class="form-stack">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="paTotalBudgetInput">Total Budget (GH&#8373;)</label>
+                    <input type="number" step="0.01" id="paTotalBudgetInput" placeholder="e.g. 13360.00" />
+                  </div>
+                  <div class="form-group">
+                    <label for="paAmountApprovedInput">Amount Approved (GH&#8373;)</label>
+                    <input type="number" step="0.01" id="paAmountApprovedInput" placeholder="e.g. 13360.00" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="paApprovalNoteInput">Approval Note</label>
+                  <input type="text" id="paApprovalNoteInput" placeholder="e.g. The handwritten record indicates that the full proposed budget was approved." />
+                </div>
+                <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-top:4px;">
+                  <div class="stat-card" style="padding:10px 12px;">
+                    <span class="stat-label">Total Expenditure</span>
+                    <strong class="stat-value" id="paLiveExpenditure" style="font-size:1.15rem;">GH&#8373;0.00</strong>
+                  </div>
+                  <div class="stat-card" style="padding:10px 12px;">
+                    <span class="stat-label">Balance Remaining</span>
+                    <strong class="stat-value" id="paLiveBalance" style="font-size:1.15rem;">GH&#8373;0.00</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card no-print">
+            <div class="card-header-row">
+              <h3>4.0 Items Purchased</h3>
+              <button type="button" class="btn btn-outline btn-xs" id="addPaItemBtn">+ Add Item</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="paItemsTable">
+                <thead>
+                  <tr>
+                    <th style="width:50px;">No.</th>
+                    <th>Item</th>
+                    <th style="width:130px;">Quantity</th>
+                    <th style="width:130px;">Amount (GH&#8373;)</th>
+                    <th style="width:130px;">Total (GH&#8373;)</th>
+                    <th style="width:70px;">Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="two-col-grid no-print">
+            <div class="card">
+              <h3>5.0 Successes &amp; 6.0 Challenges</h3>
+              <p class="helper-text" style="margin-top:0;">Enter one item per line (you can use <strong>Title: Description</strong> format).</p>
+              <div class="form-stack">
+                <div class="form-group">
+                  <label for="paSuccessesInput">5.0 Successes Achieved</label>
+                  <textarea id="paSuccessesInput" rows="5" placeholder="Good electricity supply: A good supply of electricity supported..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="paChallengesInput">6.0 Challenges Encountered</label>
+                  <textarea id="paChallengesInput" rows="5" placeholder="Shortage of speakers: The number of speakers available was not sufficient..."></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>7.0 Recommendations, 8.0 Conclusion &amp; Sign-off</h3>
+              <div class="form-stack">
+                <div class="form-group">
+                  <label for="paRecommendationsInput">7.0 Recommendations (one per line)</label>
+                  <textarea id="paRecommendationsInput" rows="4" placeholder="Provide more speakers: Additional speakers should be made available..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="paConclusionInput">8.0 Conclusion</label>
+                  <textarea id="paConclusionInput" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="paFinalRemarksInput">9.0 Final Remarks</label>
+                  <textarea id="paFinalRemarksInput" rows="2"></textarea>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="paPreparedByInput">Prepared By</label>
+                    <input type="text" id="paPreparedByInput" placeholder="e.g. Kaatoori Emmanuel" />
+                  </div>
+                  <div class="form-group">
+                    <label for="paReportDateInput">Date</label>
+                    <input type="text" id="paReportDateInput" placeholder="e.g. 28th December, 2026" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <article class="report-document card" id="paReportDocument"></article>
+        </section>
+
         <!-- Tab: Daily & 5-Day Reports -->
         <section class="tab-panel" id="tab-report">
           <div class="report-toolbar card no-print">
@@ -1194,6 +1358,40 @@
                   <textarea id="setDistricts" rows="10"></textarea>
                 </div>
                 <button class="btn btn-secondary" id="saveListsBtn">Update Districts</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:16px; border: 1px solid #bfdbfe; background: #f8fbff;">
+            <h3>Switch to a New Program / Retreat (Keep Templates &amp; Leaders)</h3>
+            <p class="helper-text">Use this when starting a new retreat or program. It saves a backup of the current program, clears old participant/session/report numbers, and keeps all your templates (including P.A. Report), districts, and registered leader/head usher accounts ready for the new program.</p>
+            <div class="form-stack">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="newProgDivision">New Division &amp; Event Title *</label>
+                  <input type="text" id="newProgDivision" placeholder="e.g. MAMPONG DIVISION — 2027 EASTER RETREAT" />
+                </div>
+                <div class="form-group">
+                  <label for="newProgName">New Program Name / Theme *</label>
+                  <input type="text" id="newProgName" placeholder="e.g. JESUS OUR RISEN LORD" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="newProgVenue">Venue</label>
+                  <input type="text" id="newProgVenue" placeholder="DEEPER CAMPGROUND, ASH-MAMPONG ADIEMMRA" />
+                </div>
+                <div class="form-group">
+                  <label for="newProgDates">Program Dates</label>
+                  <input type="text" id="newProgDates" placeholder="e.g. 25th to 29th March, 2027" />
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;cursor:pointer;">
+                <input type="checkbox" id="newProgBackupCheck" checked />
+                Download JSON backup of current program data before switching
+              </label>
+              <div>
+                <button type="button" class="btn btn-primary" id="switchNewProgramBtn">Start New Program with Existing Templates</button>
               </div>
             </div>
           </div>
