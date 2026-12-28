@@ -575,7 +575,7 @@
     altar: 'Altar Call & Water Baptism Records',
     attendance: 'Daily Session Attendance',
     results: 'Results & Organized Master Records',
-    observations: 'Daily Notes, Preachers & General Observations',
+    observations: 'Daily Observation & Report Writing',
     'pa-report': 'P.A. Report — Activity & Financial Accountability',
     'corps-report': 'General Choir Report',
     report: 'Daily & 5-Day Official Reports',
