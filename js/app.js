@@ -10,6 +10,7 @@
     currentUser = JSON.parse(localStorage.getItem(SESSION_USER_KEY) || 'null');
   } catch (_) {}
   let activeSection = 'youth';
+  let activeObsUnit = 'youth';
   let activeRegDay = 0;
   let activeAltarDay = 0;
   let activeAttDay = 0;
@@ -46,12 +47,12 @@
   }
 
   function getSectionLabel(secId) {
-    const s = SECTIONS.find((x) => x.id === secId);
+    const s = REPORT_UNITS.find((x) => x.id === secId);
     return s ? s.label : secId;
   }
 
   function getSectionShort(secId) {
-    const s = SECTIONS.find((x) => x.id === secId);
+    const s = REPORT_UNITS.find((x) => x.id === secId);
     return s ? s.short : secId;
   }
 
@@ -1704,7 +1705,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(obs)
       });
-      if (typeof dayIdx === 'number') {
+      if (typeof dayIdx === 'number' && state.sectionsData[secId] && state.sectionsData[secId][dayIdx]) {
         const d = state.sectionsData[secId][dayIdx];
         await fetch(`${url}/retreatData/sectionsData/${secId}/${dayIdx}.json`, {
           method: 'PATCH',
@@ -1722,14 +1723,36 @@
   }
 
   function renderObservations() {
-    renderSectionPills('#obsSectionPills', activeSection, (secId) => {
-      activeSection = secId;
-      renderObservations();
+    const wrap = $('#obsSectionPills');
+    wrap.innerHTML = '';
+    REPORT_UNITS.forEach((unit) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `section-pill ${unit.id === activeObsUnit ? 'active' : ''}`;
+      btn.textContent = unit.label;
+      btn.addEventListener('click', () => {
+        activeObsUnit = unit.id;
+        renderObservations();
+      });
+      wrap.appendChild(btn);
     });
-    renderDayPills('#obsDayPills', activeSection, activeObsDay, (idx) => {
-      activeObsDay = idx;
-      renderObservations();
-    });
+
+    const hasDays = Boolean(state.sectionsData[activeObsUnit]);
+    const dayBar = $('#obsDayPills').closest('.day-bar');
+    const dailyObsCard = $('#obsGoodInput').closest('.card');
+    if (dayBar) dayBar.classList.toggle('hidden', !hasDays);
+    if (dailyObsCard) dailyObsCard.classList.toggle('hidden', !hasDays);
+
+    if (hasDays) {
+      renderDayPills('#obsDayPills', activeObsUnit, activeObsDay, (idx) => {
+        activeObsDay = idx;
+        renderObservations();
+      });
+      const day = state.sectionsData[activeObsUnit][activeObsDay];
+      $('.current-obs-day-text').textContent = `Day ${day.dayNumber}`;
+      $('#obsGoodInput').value = day.goodThings || '';
+      $('#obsChallengesInput').value = day.challenges || '';
+    }
 
     // Populate QR Code for sharing
     const obsUrl = `${window.location.origin}${window.location.pathname}?mode=observe`;
@@ -1737,12 +1760,8 @@
     if ($('#qrShareLinkInput')) $('#qrShareLinkInput').value = obsUrl;
     if ($('#obsQrImage')) $('#obsQrImage').src = qrImgUrl;
 
-    const day = state.sectionsData[activeSection][activeObsDay];
-    const secObs = getSectionObs(activeSection);
-    $$('.current-obs-sec-text').forEach((el) => (el.textContent = getSectionShort(activeSection)));
-    $('.current-obs-day-text').textContent = `Day ${day.dayNumber}`;
-    $('#obsGoodInput').value = day.goodThings || '';
-    $('#obsChallengesInput').value = day.challenges || '';
+    const secObs = getSectionObs(activeObsUnit);
+    $$('.current-obs-sec-text').forEach((el) => (el.textContent = getSectionShort(activeObsUnit)));
 
     $('#overallAchievements').value = secObs.achievements || '';
     $('#overallChallenges').value = secObs.challenges || '';
@@ -1916,18 +1935,18 @@
       </table>`;
 
     let secObsReportHtml = '';
-    SECTIONS.forEach((s) => {
+    REPORT_UNITS.forEach((s) => {
       const o = getSectionObs(s.id);
       const hasAny = o.achievements || o.challenges || o.conclusion || o.recommendations || o.genObsYouth || o.genObsService;
       if (!hasAny) return;
       secObsReportHtml += `
-        <h3 class="rep-section-title">${escapeHtml(s.label.toUpperCase())} — OBSERVATIONS &amp; SUMMARY</h3>
-        ${o.achievements ? `<p><strong>Achievements:</strong></p>${linesToHtmlList(o.achievements)}` : ''}
-        ${o.challenges ? `<p><strong>Challenges:</strong></p>${linesToHtmlList(o.challenges)}` : ''}
+        <h3 class="rep-section-title">${escapeHtml(s.label.toUpperCase())} — OBSERVATIONS &amp; REPORT</h3>
+        ${o.achievements ? `<p><strong>Achievements / Commendations:</strong></p>${linesToHtmlList(o.achievements)}` : ''}
+        ${o.challenges ? `<p><strong>Challenges / Problems Encountered:</strong></p>${linesToHtmlList(o.challenges)}` : ''}
         ${o.conclusion ? `<p><strong>Conclusion:</strong> ${escapeHtml(o.conclusion)}</p>` : ''}
-        ${o.recommendations ? `<p><strong>Recommendations:</strong></p>${linesToHtmlList(o.recommendations)}` : ''}
-        ${o.genObsYouth ? `<p><strong>Camp &amp; Auxiliary Performance:</strong> ${escapeHtml(o.genObsYouth)}</p>` : ''}
-        ${o.genObsService ? `<p><strong>Service, Food &amp; Security:</strong> ${escapeHtml(o.genObsService)}</p>` : ''}
+        ${o.recommendations ? `<p><strong>Recommendations / Requests:</strong></p>${linesToHtmlList(o.recommendations)}` : ''}
+        ${o.genObsYouth ? `<p><strong>General Observation:</strong> ${escapeHtml(o.genObsYouth)}</p>` : ''}
+        ${o.genObsService ? `<p><strong>Service, Food &amp; Logistics Notes:</strong> ${escapeHtml(o.genObsService)}</p>` : ''}
       `;
     });
 
@@ -2609,14 +2628,16 @@
     });
 
     $('#obsGoodInput').addEventListener('change', (e) => {
-      state.sectionsData[activeSection][activeObsDay].goodThings = e.target.value;
+      if (!state.sectionsData[activeObsUnit]) return;
+      state.sectionsData[activeObsUnit][activeObsDay].goodThings = e.target.value;
       saveState(state);
-      patchSectionObsToCloud(activeSection, activeObsDay);
+      patchSectionObsToCloud(activeObsUnit, activeObsDay);
     });
     $('#obsChallengesInput').addEventListener('change', (e) => {
-      state.sectionsData[activeSection][activeObsDay].challenges = e.target.value;
+      if (!state.sectionsData[activeObsUnit]) return;
+      state.sectionsData[activeObsUnit][activeObsDay].challenges = e.target.value;
       saveState(state);
-      patchSectionObsToCloud(activeSection, activeObsDay);
+      patchSectionObsToCloud(activeObsUnit, activeObsDay);
     });
 
     ['overallAchievements', 'overallChallenges', 'overallConclusion', 'overallRecommendations', 'genObsYouth', 'genObsService'].forEach((id) => {
@@ -2629,10 +2650,10 @@
         genObsService: 'genObsService'
       };
       $(`#${id}`).addEventListener('change', (e) => {
-        const obs = getSectionObs(activeSection);
+        const obs = getSectionObs(activeObsUnit);
         obs[map[id]] = e.target.value;
         saveState(state);
-        patchSectionObsToCloud(activeSection);
+        patchSectionObsToCloud(activeObsUnit);
       });
     });
 
@@ -2688,7 +2709,7 @@
         ctx.fillStyle = '#334155';
         ctx.font = '18px Segoe UI, Arial, sans-serif';
         ctx.fillText('Scan this QR code with your phone camera to select your section', canvas.width / 2, 290);
-        ctx.fillText('(Youth, Campus, Children, or Adult) and submit daily observations,', canvas.width / 2, 316);
+        ctx.fillText('(Youth, Campus, Children, Adult, Security, or Welfare) and submit observations,', canvas.width / 2, 316);
         ctx.fillText('challenges, conclusions & recommendations.', canvas.width / 2, 342);
 
         // QR Box Frame
@@ -2761,7 +2782,7 @@
             <div class="box">
               <h1>DEEPER CHRISTIAN LIFE MINISTRY</h1>
               <h2>MAMPONG DIVISION • 2026 DECEMBER RETREAT</h2>
-              <p><strong>SECTION LEADERS OBSERVATION PORTAL</strong><br/>Scan this QR code with your phone camera to select your section (<strong>Youth, Campus, Children, or Adult</strong>) and submit daily observations, challenges, conclusions &amp; recommendations.</p>
+              <p><strong>SECTION &amp; UNIT OBSERVATION PORTAL</strong><br/>Scan this QR code with your phone camera to select your section or unit (<strong>Youth, Campus, Children, Adult, Security, or Welfare</strong>) and submit observations, challenges, conclusions &amp; recommendations.</p>
               <img class="qr" src="${qrImgUrl}" onload="setTimeout(() => window.print(), 300)" />
               <div class="url">${obsUrl}</div>
             </div>
@@ -2796,9 +2817,11 @@
           } catch (_) {}
         }
 
-        const day = state.sectionsData[secId][dayIdx];
-        day.goodThings = appendLine(day.goodThings, $('#qrObsGood').value);
-        day.challenges = appendLine(day.challenges, $('#qrObsChallenges').value);
+        if (state.sectionsData[secId] && state.sectionsData[secId][dayIdx]) {
+          const day = state.sectionsData[secId][dayIdx];
+          day.goodThings = appendLine(day.goodThings, $('#qrObsGood').value);
+          day.challenges = appendLine(day.challenges, $('#qrObsChallenges').value);
+        }
 
         const secObs = getSectionObs(secId);
         secObs.achievements = appendLine(secObs.achievements, $('#qrObsAchievements').value);
@@ -2810,7 +2833,7 @@
         secObs.updatedAt = Date.now();
 
         saveState(state);
-        await patchSectionObsToCloud(secId, dayIdx);
+        await patchSectionObsToCloud(secId, state.sectionsData[secId] ? dayIdx : undefined);
 
         e.target.reset();
         $('#qrObsSection').value = secId;

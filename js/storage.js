@@ -12,6 +12,12 @@ const SECTIONS = [
   { id: 'adult', label: 'Adult Section', short: 'Adult' }
 ];
 
+const REPORT_UNITS = [
+  ...SECTIONS,
+  { id: 'security', label: 'Security', short: 'Security' },
+  { id: 'welfare', label: 'Welfare', short: 'Welfare' }
+];
+
 const DEFAULT_DISTRICTS = [
   'Adiemmra',
   'Wiamoasi',
@@ -343,7 +349,9 @@ function createDefaultState() {
   const sectionObservations = {};
   SECTIONS.forEach((sec) => {
     sectionsData[sec.id] = createSectionDays(sec.id, districts);
-    sectionObservations[sec.id] = createEmptySectionObs();
+  });
+  REPORT_UNITS.forEach((unit) => {
+    sectionObservations[unit.id] = createEmptySectionObs();
   });
 
   return {
@@ -386,10 +394,10 @@ function loadState() {
     }
     if (!parsed.sectionObservations) {
       parsed.sectionObservations = {};
-      SECTIONS.forEach((s) => {
-        parsed.sectionObservations[s.id] = createEmptySectionObs();
-      });
     }
+    REPORT_UNITS.forEach((s) => {
+      if (!parsed.sectionObservations[s.id]) parsed.sectionObservations[s.id] = createEmptySectionObs();
+    });
     return parsed;
   } catch (err) {
     console.error('Failed to load state:', err);
@@ -441,18 +449,20 @@ function mergeAppData(current, incoming, preferIncoming = false, dirtyKeys = nul
   });
 
   if (!merged.sectionObservations) merged.sectionObservations = {};
-  SECTIONS.forEach((sec) => {
-    if (!merged.sectionObservations[sec.id]) merged.sectionObservations[sec.id] = createEmptySectionObs();
-    const incObs = incoming.sectionObservations && incoming.sectionObservations[sec.id];
+  REPORT_UNITS.forEach((unit) => {
+    if (!merged.sectionObservations[unit.id]) merged.sectionObservations[unit.id] = createEmptySectionObs();
+    const incObs = incoming.sectionObservations && incoming.sectionObservations[unit.id];
     if (incObs) {
-      const curObs = merged.sectionObservations[sec.id];
+      const curObs = merged.sectionObservations[unit.id];
       const incTs = Number(incObs.updatedAt || 0);
       const curTs = Number(curObs.updatedAt || 0);
       if (preferIncoming ? incTs >= curTs : incTs > curTs) {
-        merged.sectionObservations[sec.id] = { ...curObs, ...incObs };
+        merged.sectionObservations[unit.id] = { ...curObs, ...incObs };
       }
     }
+  });
 
+  SECTIONS.forEach((sec) => {
     const curDays = merged.sectionsData[sec.id] || [];
     const incDays = incoming.sectionsData[sec.id] || [];
 
