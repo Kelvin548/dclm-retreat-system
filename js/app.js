@@ -2784,6 +2784,18 @@
 
   /* ---------------- Event Listeners ---------------- */
   function bindEvents() {
+    // Password Eye Toggle (Login & Register)
+    $$('[data-toggle-password]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePassword);
+        if (!input) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        btn.textContent = show ? '🙈' : '👁';
+      });
+    });
+
     // Auth Tabs & Forms
     $('#showLoginTabBtn').addEventListener('click', () => {
       $('#showLoginTabBtn').classList.add('active');
