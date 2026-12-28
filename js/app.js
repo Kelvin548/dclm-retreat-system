@@ -175,6 +175,67 @@
     }
   }
 
+  async function pushLocalChangesAtomically() {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url || !navigator.onLine) return false;
+    try {
+      for (const sec of SECTIONS) {
+        const days = state.sectionsData[sec.id] || [];
+        for (let dIdx = 0; dIdx < days.length; dIdx++) {
+          const day = days[dIdx];
+          if (!day) continue;
+
+          if ((day.participants || []).length) {
+            const pPatch = {};
+            day.participants.forEach((p) => {
+              if (p && p.id) pPatch[p.id] = p;
+            });
+            const r1 = await fetch(`${url}/retreatData/sectionsData/${sec.id}/${dIdx}/participants_by_id.json`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(pPatch)
+            });
+            if (!r1.ok) throw new Error(`HTTP ${r1.status}`);
+          }
+
+          if ((day.altarRecords || []).length) {
+            const aPatch = {};
+            day.altarRecords.forEach((a) => {
+              if (a && a.id) aPatch[a.id] = a;
+            });
+            const r2 = await fetch(`${url}/retreatData/sectionsData/${sec.id}/${dIdx}/altar_by_id.json`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(aPatch)
+            });
+            if (!r2.ok) throw new Error(`HTTP ${r2.status}`);
+          }
+
+          const hc = day.headcounts || {};
+          const hasNonZeroHc = ['members', 'visitors', 'workers', 'altarCall', 'waterBaptism'].some(
+            (k) => hc[k] && ((Number(hc[k].male) || 0) > 0 || (Number(hc[k].female) || 0) > 0)
+          );
+          if (hasNonZeroHc) {
+            const r3 = await fetch(`${url}/retreatData/sectionsData/${sec.id}/${dIdx}.json`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                headcounts: hc,
+                headcountsUpdatedAt: day.headcountsUpdatedAt || Date.now()
+              })
+            });
+            if (!r3.ok) throw new Error(`HTTP ${r3.status}`);
+          }
+        }
+      }
+      return true;
+    } catch (err) {
+      console.error('Atomic sync push failed:', err);
+      showToast(`Upload error (${err.message}). Please check your internet and try Sync again.`, true);
+      return false;
+    }
+  }
+
   async function pushToCloud(silent = false) {
     const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
     if (!url) return;
@@ -2298,8 +2359,17 @@
         showToast('Sync not successful: You are not connected to the internet.', true);
         return;
       }
-      await pushToCloud(true);
-      await pullFromCloud(false);
+      const syncBtn = $('#quickSyncBtn');
+      syncBtn.classList.add('is-syncing');
+      syncBtn.textContent = 'Syncing...';
+      try {
+        const pushedOk = await pushLocalChangesAtomically();
+        if (!pushedOk) return;
+        await pullFromCloud(false);
+      } finally {
+        syncBtn.classList.remove('is-syncing');
+        syncBtn.textContent = 'Sync';
+      }
     });
 
     $('#flyerUploadInput').addEventListener('change', (e) => {
