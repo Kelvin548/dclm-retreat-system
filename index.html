@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DCLM Mampong Division — 2026 December Retreat System</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -259,6 +266,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button class="btn btn-secondary btn-sm hidden" id="installAppBtn" title="Install as an app on your laptop or phone">Install App</button>
           <button class="btn btn-outline btn-sm" id="quickSyncBtn" title="Sync with shared cloud database">Sync</button>
           <button class="btn btn-outline btn-sm" id="quickExportBtn">Export Data</button>
           <button class="btn btn-primary btn-sm" data-goto="results">View Results</button>

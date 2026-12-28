@@ -3724,6 +3724,35 @@
     }
   }
 
+  // PWA Service Worker & Install App Prompt
+  let deferredInstallPrompt = null;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service worker registration failed:', err);
+    });
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = $('#installAppBtn');
+    if (btn) btn.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const btn = $('#installAppBtn');
+    if (btn) btn.classList.add('hidden');
+    showToast('DCLM Retreat app installed!');
+  });
+  if ($('#installAppBtn')) {
+    $('#installAppBtn').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      $('#installAppBtn').classList.add('hidden');
+    });
+  }
+
   // Init
   const isObserveMode = new URLSearchParams(window.location.search).get('mode') === 'observe';
   bindEvents();
