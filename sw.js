@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dclm-retreat-pwa-v7';
+const CACHE_NAME = 'dclm-retreat-pwa-v8';
 const APP_SHELL = [
   './assets/logo.png',
   './assets/icon-192.png',

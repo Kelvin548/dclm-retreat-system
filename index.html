@@ -185,7 +185,7 @@
         <button type="submit" id="regSubmitBtn" class="btn btn-secondary btn-block">Register &amp; Enter Portal</button>
       </form>
       <div style="margin-top:14px;text-align:center;font-size:0.78rem;color:var(--muted);">
-        <span id="authBuildTag">Build v2026.12.29-c</span> &bull;
+        <span id="authBuildTag">Build v2026.12.29-d</span> &bull;
         <a href="#" id="forceRefreshAppLink" style="color:var(--primary);font-weight:600;text-decoration:underline;">Refresh App</a>
       </div>
     </div>
@@ -1595,8 +1595,15 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/storage.js?v=20261229c"></script>
-  <script src="js/app.js?v=20261229c"></script>
+  <script>
+    window.addEventListener('error', function (ev) {
+      if (!window.__dclmAppReady && !window.__dclmStartupError) {
+        window.__dclmStartupError = (ev && ev.message ? ev.message : 'Script error') + (ev && ev.lineno ? ' (line ' + ev.lineno + ')' : '');
+      }
+    });
+  </script>
+  <script src="js/storage.js?v=20261229d"></script>
+  <script src="js/app.js?v=20261229d"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {

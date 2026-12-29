@@ -322,7 +322,7 @@
           if (!silent || !isUserEditingField()) {
             refreshCurrentView();
           }
-          if (!silent) showToast(`Synced active program: ${state.meta?.division || state.programId}`);
+          if (!silent) showToast(`Synced active program: ${(state.meta && state.meta.division) || state.programId}`);
           return;
         }
         const { merged, addedParticipants } = mergeAppData(state, incoming, true, dirtySessionFields);
@@ -2203,8 +2203,8 @@
             <td>${idx + 1}</td>
             <td><input type="text" class="input-sm pa-item-name" data-idx="${idx}" value="${escapeHtml(it.item || '')}" placeholder="Item name" style="width:100%;" /></td>
             <td><input type="text" class="input-sm pa-item-qty" data-idx="${idx}" value="${escapeHtml(it.quantity || '')}" placeholder="e.g. 2 or 12 pieces" style="width:100%;" /></td>
-            <td><input type="number" step="0.01" class="input-sm pa-item-amt" data-idx="${idx}" value="${escapeHtml(it.amount ?? '')}" placeholder="0.00" style="width:100%;" /></td>
-            <td><input type="number" step="0.01" class="input-sm pa-item-tot" data-idx="${idx}" value="${escapeHtml(it.total ?? '')}" placeholder="0.00" style="width:100%;" /></td>
+            <td><input type="number" step="0.01" class="input-sm pa-item-amt" data-idx="${idx}" value="${escapeHtml((it.amount != null ? it.amount : ''))}" placeholder="0.00" style="width:100%;" /></td>
+            <td><input type="number" step="0.01" class="input-sm pa-item-tot" data-idx="${idx}" value="${escapeHtml((it.total != null ? it.total : ''))}" placeholder="0.00" style="width:100%;" /></td>
             <td><button type="button" class="btn btn-outline btn-xs pa-del-item" data-idx="${idx}">Remove</button></td>
           </tr>`
             )
@@ -2229,8 +2229,8 @@
     if ($('#paPositionInput')) $('#paPositionInput').value = pa.position || 'P.A. Section';
     if ($('#paSummaryInput')) $('#paSummaryInput').value = pa.summary || '';
     if ($('#paIntroInput')) $('#paIntroInput').value = pa.introduction || '';
-    if ($('#paTotalBudgetInput')) $('#paTotalBudgetInput').value = pa.totalBudget ?? '';
-    if ($('#paAmountApprovedInput')) $('#paAmountApprovedInput').value = pa.amountApproved ?? '';
+    if ($('#paTotalBudgetInput')) $('#paTotalBudgetInput').value = (pa.totalBudget != null ? pa.totalBudget : '');
+    if ($('#paAmountApprovedInput')) $('#paAmountApprovedInput').value = (pa.amountApproved != null ? pa.amountApproved : '');
     if ($('#paApprovalNoteInput')) $('#paApprovalNoteInput').value = pa.approvalNote || '';
     if ($('#paSuccessesInput')) $('#paSuccessesInput').value = pa.successes || '';
     if ($('#paChallengesInput')) $('#paChallengesInput').value = pa.challenges || '';
@@ -2261,20 +2261,20 @@
 
   function savePaReportFromInputs(notify = false) {
     const pa = getPaReport();
-    pa.subtitle = ($('#paSubtitleInput')?.value || '').trim();
-    pa.position = ($('#paPositionInput')?.value || '').trim();
-    pa.summary = ($('#paSummaryInput')?.value || '').trim();
-    pa.introduction = ($('#paIntroInput')?.value || '').trim();
-    pa.totalBudget = ($('#paTotalBudgetInput')?.value || '').trim();
-    pa.amountApproved = ($('#paAmountApprovedInput')?.value || '').trim();
-    pa.approvalNote = ($('#paApprovalNoteInput')?.value || '').trim();
-    pa.successes = $('#paSuccessesInput')?.value || '';
-    pa.challenges = $('#paChallengesInput')?.value || '';
-    pa.recommendations = $('#paRecommendationsInput')?.value || '';
-    pa.conclusion = $('#paConclusionInput')?.value || '';
-    pa.finalRemarks = $('#paFinalRemarksInput')?.value || '';
-    pa.preparedBy = ($('#paPreparedByInput')?.value || '').trim();
-    pa.reportDate = ($('#paReportDateInput')?.value || '').trim();
+    pa.subtitle = (($('#paSubtitleInput') ? $('#paSubtitleInput').value : '') || '').trim();
+    pa.position = (($('#paPositionInput') ? $('#paPositionInput').value : '') || '').trim();
+    pa.summary = (($('#paSummaryInput') ? $('#paSummaryInput').value : '') || '').trim();
+    pa.introduction = (($('#paIntroInput') ? $('#paIntroInput').value : '') || '').trim();
+    pa.totalBudget = (($('#paTotalBudgetInput') ? $('#paTotalBudgetInput').value : '') || '').trim();
+    pa.amountApproved = (($('#paAmountApprovedInput') ? $('#paAmountApprovedInput').value : '') || '').trim();
+    pa.approvalNote = (($('#paApprovalNoteInput') ? $('#paApprovalNoteInput').value : '') || '').trim();
+    pa.successes = ($('#paSuccessesInput') ? $('#paSuccessesInput').value : '') || '';
+    pa.challenges = ($('#paChallengesInput') ? $('#paChallengesInput').value : '') || '';
+    pa.recommendations = ($('#paRecommendationsInput') ? $('#paRecommendationsInput').value : '') || '';
+    pa.conclusion = ($('#paConclusionInput') ? $('#paConclusionInput').value : '') || '';
+    pa.finalRemarks = ($('#paFinalRemarksInput') ? $('#paFinalRemarksInput').value : '') || '';
+    pa.preparedBy = (($('#paPreparedByInput') ? $('#paPreparedByInput').value : '') || '').trim();
+    pa.reportDate = (($('#paReportDateInput') ? $('#paReportDateInput').value : '') || '').trim();
     pa.updatedAt = Date.now();
     saveState(state);
     updatePaLivePreview();
@@ -2396,12 +2396,12 @@
   function saveCorpsReportFromInputs(notify = false) {
     const c = getCorpsReport(activeCorpsSection);
     c.section = activeCorpsSection;
-    c.preparedBy = ($('#corpsPreparedByInput')?.value || '').trim();
-    c.reportTitle = ($('#corpsTitleInput')?.value || '').trim();
-    c.activities = $('#corpsActivitiesInput')?.value || '';
-    c.challenges = $('#corpsChallengesInput')?.value || '';
-    c.recommendations = $('#corpsRecommendationsInput')?.value || '';
-    c.remarks = $('#corpsRemarksInput')?.value || '';
+    c.preparedBy = (($('#corpsPreparedByInput') ? $('#corpsPreparedByInput').value : '') || '').trim();
+    c.reportTitle = (($('#corpsTitleInput') ? $('#corpsTitleInput').value : '') || '').trim();
+    c.activities = ($('#corpsActivitiesInput') ? $('#corpsActivitiesInput').value : '') || '';
+    c.challenges = ($('#corpsChallengesInput') ? $('#corpsChallengesInput').value : '') || '';
+    c.recommendations = ($('#corpsRecommendationsInput') ? $('#corpsRecommendationsInput').value : '') || '';
+    c.remarks = ($('#corpsRemarksInput') ? $('#corpsRemarksInput').value : '') || '';
     c.updatedAt = Date.now();
     saveState(state);
     if ($('#corpsReportDocument')) $('#corpsReportDocument').innerHTML = buildCorpsReportsHtml();
@@ -3331,7 +3331,7 @@
       $('#copyQrLinkBtn').addEventListener('click', () => {
         const inp = $('#qrShareLinkInput');
         inp.select();
-        navigator.clipboard?.writeText(inp.value);
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value);
         showToast('Observation QR link copied!');
       });
     }
@@ -3618,10 +3618,10 @@
     const switchProgBtn = $('#switchNewProgramBtn');
     if (switchProgBtn) {
       switchProgBtn.addEventListener('click', async () => {
-        const divTitle = ($('#newProgDivision')?.value || '').trim();
-        const progName = ($('#newProgName')?.value || '').trim();
-        const venue = ($('#newProgVenue')?.value || '').trim() || state.meta.venue;
-        const dates = ($('#newProgDates')?.value || '').trim();
+        const divTitle = (($('#newProgDivision') ? $('#newProgDivision').value : '') || '').trim();
+        const progName = (($('#newProgName') ? $('#newProgName').value : '') || '').trim();
+        const venue = (($('#newProgVenue') ? $('#newProgVenue').value : '') || '').trim() || state.meta.venue;
+        const dates = (($('#newProgDates') ? $('#newProgDates').value : '') || '').trim();
         if (!divTitle || !progName) {
           showToast('Please enter the New Division/Event Title and Program Name/Theme.', 'error');
           return;
@@ -3633,7 +3633,7 @@
         ) {
           return;
         }
-        if ($('#newProgBackupCheck')?.checked) {
+        if ($('#newProgBackupCheck') && $('#newProgBackupCheck').checked) {
           const stamp = new Date().toISOString().slice(0, 10);
           downloadFile(`retreat-backup-${stamp}.json`, JSON.stringify(state, null, 2), 'application/json');
         }
@@ -3793,7 +3793,8 @@
           if (Number.isFinite(q) && q > 0 && Number.isFinite(a)) {
             const calc = (q * a).toFixed(2);
             pa.items[idx].total = calc;
-            const totEl = e.target.closest('tr')?.querySelector('.pa-item-tot');
+            const rowTr = e.target.closest('tr');
+            const totEl = rowTr ? rowTr.querySelector('.pa-item-tot') : null;
             if (totEl) totEl.value = calc;
           }
         }
