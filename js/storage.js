@@ -395,28 +395,6 @@ function createDefaultState() {
 
   const sectionsData = {};
   const sectionObservations = {};
-  if (!merged.paReport) merged.paReport = createDefaultPaReport();
-  if (incoming.paReport && typeof incoming.paReport === 'object') {
-    const curPaTs = Number(merged.paReport.updatedAt || 0);
-    const incPaTs = Number(incoming.paReport.updatedAt || 0);
-    if (preferIncoming ? incPaTs >= curPaTs : incPaTs > curPaTs) {
-      merged.paReport = { ...createDefaultPaReport(), ...incoming.paReport };
-    }
-  }
-
-  if (!merged.corpsReports) merged.corpsReports = createDefaultCorpsReports();
-  ['general', 'adult', 'youth', 'children', 'campus'].forEach((k) => {
-    if (!merged.corpsReports[k]) merged.corpsReports[k] = createEmptyCorpsReport(k);
-    const incC = incoming.corpsReports && incoming.corpsReports[k];
-    if (incC && typeof incC === 'object') {
-      const curTs = Number(merged.corpsReports[k].updatedAt || 0);
-      const incTs = Number(incC.updatedAt || 0);
-      if (preferIncoming ? incTs >= curTs : incTs > curTs) {
-        merged.corpsReports[k] = { ...createEmptyCorpsReport(k), ...incC };
-      }
-    }
-  });
-
   SECTIONS.forEach((sec) => {
     sectionsData[sec.id] = createSectionDays(sec.id, districts);
   });
