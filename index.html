@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -239,6 +239,10 @@
         <button class="nav-item" data-tab="corps-report">
           <span class="nav-icon">&#128221;</span>
           <span>General Choir Report</span>
+        </button>
+        <button class="nav-item" data-tab="album">
+          <span class="nav-icon">&#128248;</span>
+          <span>Album (Photos &amp; Videos)</span>
         </button>
         <button class="nav-item head-usher-only" data-tab="report">
           <span class="nav-icon">&#128196;</span>
@@ -1271,6 +1275,95 @@
           <article class="report-document card" id="corpsReportDocument"></article>
         </section>
 
+        <!-- Tab: Album (Pictures & Videos) -->
+        <section class="tab-panel" id="tab-album">
+          <div class="report-toolbar card">
+            <div>
+              <h3>Program Album — Pictures &amp; Videos</h3>
+              <p class="helper-text">Upload and share program pictures &amp; videos (e.g. 31st Watchnight Service, December Retreat) so leaders across every area can view and download them.</p>
+            </div>
+            <div class="toolbar-btns">
+              <button type="button" class="btn btn-outline btn-sm" id="refreshAlbumBtn">Refresh Album</button>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>&#128247; Upload Pictures</h3>
+              <p class="helper-text" style="margin-top:0;">Select one or multiple photos from your phone or laptop. Photos are automatically optimized for fast cloud viewing &amp; download.</p>
+              <form id="albumPhotoForm" class="form-stack">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="albumPhotoEvent">Program / Event Name *</label>
+                    <input type="text" id="albumPhotoEvent" list="albumEventSuggestions" value="31st Watchnight Program" required placeholder="e.g. 31st Watchnight Program" />
+                  </div>
+                  <div class="form-group">
+                    <label for="albumPhotoCaption">Caption / Note (Optional)</label>
+                    <input type="text" id="albumPhotoCaption" placeholder="e.g. Choir ministration, Prayer session" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="albumPhotoFiles">Choose Picture(s) *</label>
+                  <input type="file" id="albumPhotoFiles" accept="image/*" multiple required />
+                </div>
+                <div id="albumPhotoStatus" class="status-banner hidden"></div>
+                <button type="submit" id="albumPhotoSubmitBtn" class="btn btn-primary">Upload Picture(s) to Album</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <h3>&#127909; Upload Video or Add Video Link</h3>
+              <p class="helper-text" style="margin-top:0;">Upload short video clips (up to 8 MB) directly, or paste a Google Drive / YouTube link for full-length HD videos.</p>
+              <form id="albumVideoForm" class="form-stack">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="albumVideoEvent">Program / Event Name *</label>
+                    <input type="text" id="albumVideoEvent" list="albumEventSuggestions" value="31st Watchnight Program" required placeholder="e.g. 31st Watchnight Program" />
+                  </div>
+                  <div class="form-group">
+                    <label for="albumVideoTitle">Video Title / Caption *</label>
+                    <input type="text" id="albumVideoTitle" required placeholder="e.g. 31st Night Crossover Praise" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="albumVideoFile">Choose Video File (up to 8 MB)</label>
+                  <input type="file" id="albumVideoFile" accept="video/*" />
+                </div>
+                <div class="form-group">
+                  <label for="albumVideoUrl">OR Paste Video Link (Google Drive / YouTube / MP4 URL)</label>
+                  <input type="url" id="albumVideoUrl" placeholder="https://drive.google.com/... or https://youtu.be/..." />
+                </div>
+                <div id="albumVideoStatus" class="status-banner hidden"></div>
+                <button type="submit" id="albumVideoSubmitBtn" class="btn btn-secondary">Save Video to Album</button>
+              </form>
+            </div>
+          </div>
+
+          <datalist id="albumEventSuggestions">
+            <option value="31st Watchnight Program"></option>
+            <option value="2026 December Retreat"></option>
+            <option value="2027 Easter Retreat"></option>
+          </datalist>
+
+          <div class="card">
+            <div class="album-toolbar">
+              <div class="album-filter-pills" id="albumTypePills">
+                <button type="button" class="pill-btn active" data-album-type="all">All Media</button>
+                <button type="button" class="pill-btn" data-album-type="photo">Pictures</button>
+                <button type="button" class="pill-btn" data-album-type="video">Videos</button>
+              </div>
+              <div class="album-filter-controls">
+                <select id="albumEventFilter" class="input-sm">
+                  <option value="all">All Programs / Events</option>
+                </select>
+                <input type="search" id="albumSearchInput" class="input-sm" placeholder="Search caption or uploader..." />
+              </div>
+            </div>
+            <div id="albumCountBadge" class="helper-text" style="margin:8px 0 12px;">Loading album...</div>
+            <div class="album-grid" id="albumGrid"></div>
+          </div>
+        </section>
+
         <!-- Tab: Daily & 5-Day Reports -->
         <section class="tab-panel" id="tab-report">
           <div class="report-toolbar card no-print">
@@ -1593,6 +1686,25 @@
     </div>
   </div>
 
+  <!-- Album Lightbox Modal -->
+  <div class="modal-backdrop hidden" id="albumLightboxModal">
+    <div class="album-lightbox-card">
+      <div class="album-lightbox-top">
+        <div id="albumLightboxTitle" class="album-lightbox-title">Media Preview</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="btn btn-primary btn-xs" id="albumLightboxDownloadBtn">Download</button>
+          <button type="button" class="icon-btn" id="closeAlbumLightboxBtn" aria-label="Close" style="color:#fff;font-size:1.5rem;">&times;</button>
+        </div>
+      </div>
+      <div class="album-lightbox-stage" id="albumLightboxStage"></div>
+      <div class="album-lightbox-footer">
+        <button type="button" class="btn btn-outline btn-xs" id="albumPrevBtn">&larr; Previous</button>
+        <div id="albumLightboxMeta" style="font-size:0.82rem;color:#cbd5e1;text-align:center;"></div>
+        <button type="button" class="btn btn-outline btn-xs" id="albumNextBtn">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1602,8 +1714,8 @@
       }
     });
   </script>
-  <script src="js/storage.js?v=20261229e"></script>
-  <script src="js/app.js?v=20261229e"></script>
+  <script src="js/storage.js?v=20270101"></script>
+  <script src="js/app.js?v=20270101"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {

@@ -596,6 +596,7 @@
     observations: 'Daily Observation & Report Writing',
     'pa-report': 'P.A. Report — Activity & Financial Accountability',
     'corps-report': 'General Choir Report',
+    album: 'Program Album — Pictures & Videos',
     report: 'Daily & 5-Day Official Reports',
     users: 'Head Usher Monitor & User Management',
     sync: 'Cloud Sync, Export & Merge',
@@ -640,6 +641,7 @@
     if (tab === 'observations') renderObservations();
     if (tab === 'pa-report') renderPaReport();
     if (tab === 'corps-report') renderCorpsReport();
+    if (tab === 'album') renderAlbumTab();
     if (tab === 'report') renderReport();
     if (tab === 'users') renderUsersMonitor();
     if (tab === 'sync') renderSyncTab();
@@ -654,6 +656,9 @@
     refreshCurrentView();
     if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'pa-report', 'corps-report', 'report', 'users'].includes(tabName)) {
       pullFromCloud(true);
+    }
+    if (tabName === 'album') {
+      fetchAlbumFromCloud(true);
     }
   }
 
@@ -2433,6 +2438,256 @@
     showToast('General-Choir-Report.doc downloaded');
   }
 
+  /* ---------------- Program Album (Pictures & Videos) ---------------- */
+  let albumItems = [];
+  let albumFilterType = 'all';
+  let albumFilterEvent = 'all';
+  let albumFilteredCache = [];
+  let albumLightboxIdx = -1;
+
+  function compressImageFile(file, maxDim, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file.'));
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function toVideoEmbedUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return '';
+    // YouTube watch or youtu.be
+    const ytMatch = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/);
+    if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    // Google Drive /file/d/<ID>/view
+    const gdMatch = u.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+    if (gdMatch) return `https://drive.google.com/file/d/${gdMatch[1]}/preview`;
+    return '';
+  }
+
+  function toVideoDownloadUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    const gdMatch = u.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+    if (gdMatch) return `https://drive.google.com/uc?export=download&id=${gdMatch[1]}`;
+    return u;
+  }
+
+  async function fetchAlbumFromCloud(silent) {
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (!url) {
+      renderAlbumTab();
+      return;
+    }
+    if (!navigator.onLine) {
+      if (!silent) showToast('Cannot refresh album: you are offline.', true);
+      renderAlbumTab();
+      return;
+    }
+    try {
+      const res = await fetch(`${url}/programAlbum.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = await res.json();
+      const list = [];
+      if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach((k) => {
+          const it = raw[k];
+          if (it && typeof it === 'object') {
+            list.push({ ...it, id: it.id || k });
+          }
+        });
+      }
+      list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      albumItems = list;
+      if (!silent) showToast(`Album refreshed (${albumItems.length} item${albumItems.length === 1 ? '' : 's'}).`);
+    } catch (err) {
+      console.warn('Album fetch failed:', err);
+      if (!silent) showToast('Could not load album from cloud.', true);
+    }
+    renderAlbumTab();
+  }
+
+  function getFilteredAlbumItems() {
+    const q = ($('#albumSearchInput') ? $('#albumSearchInput').value : '').trim().toLowerCase();
+    return albumItems.filter((it) => {
+      if (albumFilterType !== 'all' && it.type !== albumFilterType) return false;
+      if (albumFilterEvent !== 'all' && (it.eventName || '') !== albumFilterEvent) return false;
+      if (q) {
+        const hay = `${it.title || ''} ${it.eventName || ''} ${it.uploadedBy || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderAlbumTab() {
+    const evSel = $('#albumEventFilter');
+    if (evSel) {
+      const events = Array.from(new Set(albumItems.map((x) => (x.eventName || '').trim()).filter(Boolean)));
+      const prev = albumFilterEvent;
+      evSel.innerHTML = '<option value="all">All Programs / Events</option>' +
+        events.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('');
+      evSel.value = events.includes(prev) ? prev : 'all';
+      albumFilterEvent = evSel.value;
+    }
+
+    const filtered = getFilteredAlbumItems();
+    albumFilteredCache = filtered;
+    const badge = $('#albumCountBadge');
+    if (badge) {
+      const photos = filtered.filter((x) => x.type === 'photo').length;
+      const videos = filtered.filter((x) => x.type === 'video').length;
+      badge.textContent = `Showing ${filtered.length} item(s) — ${photos} picture(s), ${videos} video(s)`;
+    }
+
+    const grid = $('#albumGrid');
+    if (!grid) return;
+    if (!filtered.length) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:28px;color:var(--muted);">No pictures or videos uploaded yet. Upload your first picture or video above!</div>';
+      return;
+    }
+
+    const isHeadUsher = currentUser && currentUser.role === 'head_usher';
+    grid.innerHTML = filtered
+      .map((item, idx) => {
+        const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '';
+        const canDelete = isHeadUsher || (currentUser && item.uploadedByEmail && item.uploadedByEmail === currentUser.email);
+        let thumbHtml = '';
+        if (item.type === 'photo') {
+          thumbHtml = `<img src="${item.dataUrl}" alt="${escapeHtml(item.title || 'Program photo')}" loading="lazy" />`;
+        } else if (item.dataUrl) {
+          thumbHtml = `<video src="${item.dataUrl}" preload="metadata" muted></video>`;
+        } else {
+          thumbHtml = `<div class="album-video-link-thumb"><div class="play-circle">&#9654;</div><span>Click to Watch Video</span></div>`;
+        }
+
+        return `
+          <div class="album-card">
+            <div class="album-thumb-wrap" data-album-open="${idx}">
+              ${thumbHtml}
+              <span class="album-type-badge">${item.type === 'photo' ? 'Photo' : 'Video'}</span>
+            </div>
+            <div class="album-card-body">
+              <span class="album-event-tag">${escapeHtml(item.eventName || 'Program')}</span>
+              <div class="album-card-title">${escapeHtml(item.title || (item.type === 'photo' ? 'Program Photo' : 'Program Video'))}</div>
+              <div class="album-card-meta">By ${escapeHtml(item.uploadedBy || 'Leader')} &bull; ${escapeHtml(dateStr)}</div>
+              <div class="album-card-actions">
+                <button type="button" class="btn btn-outline btn-xs" data-album-open="${idx}">View</button>
+                <button type="button" class="btn btn-primary btn-xs" data-album-download="${idx}">Download</button>
+                ${canDelete ? `<button type="button" class="btn btn-outline btn-xs" data-album-delete="${escapeHtml(item.id)}" style="margin-left:auto;color:#b91c1c;border-color:#fecaca;">Delete</button>` : ''}
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function downloadAlbumItem(item) {
+    if (!item) return;
+    if (item.dataUrl) {
+      const a = document.createElement('a');
+      a.href = item.dataUrl;
+      const ext = item.type === 'photo' ? 'jpg' : 'mp4';
+      const baseName = (item.title || item.eventName || 'dclm-media').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 40);
+      a.download = item.fileName || `${baseName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Download started');
+      return;
+    }
+    if (item.videoUrl) {
+      const dlUrl = toVideoDownloadUrl(item.videoUrl);
+      window.open(dlUrl, '_blank', 'noopener');
+    }
+  }
+
+  function openAlbumLightbox(idx) {
+    if (idx < 0 || idx >= albumFilteredCache.length) return;
+    albumLightboxIdx = idx;
+    const item = albumFilteredCache[idx];
+    const modal = $('#albumLightboxModal');
+    const stage = $('#albumLightboxStage');
+    const titleEl = $('#albumLightboxTitle');
+    const metaEl = $('#albumLightboxMeta');
+    if (!modal || !stage) return;
+
+    if (titleEl) titleEl.textContent = item.title || item.eventName || 'Media Preview';
+    const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString() : '';
+    if (metaEl) metaEl.textContent = `${item.eventName || ''} • Uploaded by ${item.uploadedBy || 'Leader'} (${dateStr})`;
+
+    if (item.type === 'photo') {
+      stage.innerHTML = `<img src="${item.dataUrl}" alt="${escapeHtml(item.title || 'Photo')}" />`;
+    } else if (item.dataUrl) {
+      stage.innerHTML = `<video src="${item.dataUrl}" controls autoplay style="width:100%;"></video>`;
+    } else {
+      const embed = toVideoEmbedUrl(item.videoUrl);
+      if (embed) {
+        stage.innerHTML = `<iframe src="${embed}" allowfullscreen allow="autoplay; encrypted-media"></iframe>`;
+      } else {
+        stage.innerHTML = `<div style="text-align:center;padding:24px;"><p style="margin-bottom:12px;">External Video Link</p><a href="${escapeHtml(item.videoUrl)}" target="_blank" rel="noopener" class="btn btn-primary">Open Video in New Tab</a></div>`;
+      }
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function closeAlbumLightbox() {
+    const modal = $('#albumLightboxModal');
+    const stage = $('#albumLightboxStage');
+    if (stage) stage.innerHTML = '';
+    if (modal) modal.classList.add('hidden');
+    albumLightboxIdx = -1;
+  }
+
+  async function deleteAlbumItem(itemId) {
+    if (!itemId) return;
+    if (!confirm('Remove this item from the Program Album?')) return;
+    const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+    if (url && navigator.onLine) {
+      try {
+        await fetch(`${url}/programAlbum/${encodeURIComponent(itemId)}.json`, { method: 'DELETE' });
+      } catch (err) {
+        showToast('Failed to delete from cloud.', true);
+        return;
+      }
+    }
+    albumItems = albumItems.filter((x) => x.id !== itemId);
+    renderAlbumTab();
+    showToast('Removed from Album');
+  }
+
   /* ---------------- Auth & Head Usher Monitor ---------------- */
   function applyAuthSession() {
     if (!currentUser) {
@@ -3870,6 +4125,243 @@
         win.document.close();
         win.focus();
         setTimeout(() => win.print(), 300);
+      });
+    }
+
+    // Program Album Event Listeners
+    if ($('#refreshAlbumBtn')) {
+      $('#refreshAlbumBtn').addEventListener('click', () => fetchAlbumFromCloud(false));
+    }
+    if ($('#albumTypePills')) {
+      $('#albumTypePills').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-album-type]');
+        if (!btn) return;
+        albumFilterType = btn.dataset.albumType;
+        $$('#albumTypePills .pill-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderAlbumTab();
+      });
+    }
+    if ($('#albumEventFilter')) {
+      $('#albumEventFilter').addEventListener('change', (e) => {
+        albumFilterEvent = e.target.value || 'all';
+        renderAlbumTab();
+      });
+    }
+    if ($('#albumSearchInput')) {
+      $('#albumSearchInput').addEventListener('input', () => renderAlbumTab());
+    }
+    if ($('#albumGrid')) {
+      $('#albumGrid').addEventListener('click', (e) => {
+        const openBtn = e.target.closest('[data-album-open]');
+        if (openBtn) {
+          openAlbumLightbox(Number(openBtn.dataset.albumOpen));
+          return;
+        }
+        const dlBtn = e.target.closest('[data-album-download]');
+        if (dlBtn) {
+          downloadAlbumItem(albumFilteredCache[Number(dlBtn.dataset.albumDownload)]);
+          return;
+        }
+        const delBtn = e.target.closest('[data-album-delete]');
+        if (delBtn) {
+          deleteAlbumItem(delBtn.dataset.albumDelete);
+        }
+      });
+    }
+    if ($('#closeAlbumLightboxBtn')) {
+      $('#closeAlbumLightboxBtn').addEventListener('click', closeAlbumLightbox);
+    }
+    if ($('#albumLightboxModal')) {
+      $('#albumLightboxModal').addEventListener('click', (e) => {
+        if (e.target.id === 'albumLightboxModal') closeAlbumLightbox();
+      });
+    }
+    if ($('#albumPrevBtn')) {
+      $('#albumPrevBtn').addEventListener('click', () => {
+        if (!albumFilteredCache.length) return;
+        const nextIdx = (albumLightboxIdx - 1 + albumFilteredCache.length) % albumFilteredCache.length;
+        openAlbumLightbox(nextIdx);
+      });
+    }
+    if ($('#albumNextBtn')) {
+      $('#albumNextBtn').addEventListener('click', () => {
+        if (!albumFilteredCache.length) return;
+        const nextIdx = (albumLightboxIdx + 1) % albumFilteredCache.length;
+        openAlbumLightbox(nextIdx);
+      });
+    }
+    if ($('#albumLightboxDownloadBtn')) {
+      $('#albumLightboxDownloadBtn').addEventListener('click', () => {
+        if (albumLightboxIdx >= 0 && albumFilteredCache[albumLightboxIdx]) {
+          downloadAlbumItem(albumFilteredCache[albumLightboxIdx]);
+        }
+      });
+    }
+
+    if ($('#albumPhotoForm')) {
+      $('#albumPhotoForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const statusEl = $('#albumPhotoStatus');
+        const btn = $('#albumPhotoSubmitBtn');
+        const files = Array.from(($('#albumPhotoFiles') && $('#albumPhotoFiles').files) || []);
+        const eventName = ($('#albumPhotoEvent') ? $('#albumPhotoEvent').value : '').trim() || 'Program Album';
+        const caption = ($('#albumPhotoCaption') ? $('#albumPhotoCaption').value : '').trim();
+        const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+
+        if (!files.length) return;
+        if (!url || !navigator.onLine) {
+          if (statusEl) {
+            statusEl.textContent = 'Connect to the internet to upload pictures to the shared Album.';
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = `Uploading 0 / ${files.length}...`;
+        }
+        if (statusEl) statusEl.classList.add('hidden');
+
+        let uploaded = 0;
+        try {
+          for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            if (btn) btn.textContent = `Optimizing & Uploading ${i + 1} / ${files.length}...`;
+            const dataUrl = await compressImageFile(f, 1280, 0.8);
+            const itemId = `alb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const item = {
+              id: itemId,
+              type: 'photo',
+              eventName,
+              title: caption || f.name.replace(/\.[^.]+$/, ''),
+              fileName: f.name,
+              dataUrl,
+              uploadedBy: currentUser ? currentUser.name : state.meta.officer,
+              uploadedByEmail: currentUser ? currentUser.email : '',
+              createdAt: Date.now()
+            };
+            const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(item)
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            albumItems.unshift(item);
+            uploaded++;
+          }
+          $('#albumPhotoFiles').value = '';
+          if ($('#albumPhotoCaption')) $('#albumPhotoCaption').value = '';
+          if (statusEl) {
+            statusEl.textContent = `Uploaded ${uploaded} picture(s) to "${eventName}"! Everyone can view and download them now.`;
+            statusEl.className = 'status-banner';
+            statusEl.classList.remove('hidden');
+          }
+          renderAlbumTab();
+        } catch (err) {
+          console.error('Album photo upload failed:', err);
+          if (statusEl) {
+            statusEl.textContent = `Upload stopped (${err.message}). Uploaded ${uploaded} of ${files.length}.`;
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Upload Picture(s) to Album';
+          }
+        }
+      });
+    }
+
+    if ($('#albumVideoForm')) {
+      $('#albumVideoForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const statusEl = $('#albumVideoStatus');
+        const btn = $('#albumVideoSubmitBtn');
+        const eventName = ($('#albumVideoEvent') ? $('#albumVideoEvent').value : '').trim() || 'Program Album';
+        const title = ($('#albumVideoTitle') ? $('#albumVideoTitle').value : '').trim();
+        const file = $('#albumVideoFile') && $('#albumVideoFile').files ? $('#albumVideoFile').files[0] : null;
+        const videoUrl = ($('#albumVideoUrl') ? $('#albumVideoUrl').value : '').trim();
+        const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+
+        if (!title) return;
+        if (!file && !videoUrl) {
+          if (statusEl) {
+            statusEl.textContent = 'Please choose a video file (up to 8 MB) OR paste a Google Drive / YouTube video link.';
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+          return;
+        }
+        if (file && file.size > 8 * 1024 * 1024) {
+          if (statusEl) {
+            statusEl.textContent = 'This video file is larger than 8 MB. For large HD videos, upload it to Google Drive or YouTube and paste the link in the box below.';
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+          return;
+        }
+        if (!url || !navigator.onLine) {
+          if (statusEl) {
+            statusEl.textContent = 'Connect to the internet to save videos to the shared Album.';
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving video...';
+        }
+        if (statusEl) statusEl.classList.add('hidden');
+
+        try {
+          const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          const dataUrl = file ? await readFileAsDataUrl(file) : '';
+          const item = {
+            id: itemId,
+            type: 'video',
+            eventName,
+            title,
+            fileName: file ? file.name : '',
+            dataUrl,
+            videoUrl: file ? '' : videoUrl,
+            uploadedBy: currentUser ? currentUser.name : state.meta.officer,
+            uploadedByEmail: currentUser ? currentUser.email : '',
+            createdAt: Date.now()
+          };
+          const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          albumItems.unshift(item);
+          $('#albumVideoTitle').value = '';
+          if ($('#albumVideoFile')) $('#albumVideoFile').value = '';
+          if ($('#albumVideoUrl')) $('#albumVideoUrl').value = '';
+          if (statusEl) {
+            statusEl.textContent = `Video "${title}" saved to "${eventName}"!`;
+            statusEl.className = 'status-banner';
+            statusEl.classList.remove('hidden');
+          }
+          renderAlbumTab();
+        } catch (err) {
+          console.error('Album video save failed:', err);
+          if (statusEl) {
+            statusEl.textContent = `Could not save video (${err.message}). For large videos, paste a Google Drive or YouTube link instead.`;
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Save Video to Album';
+          }
+        }
       });
     }
   }
