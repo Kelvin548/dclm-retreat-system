@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101b" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101c" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -1305,7 +1305,11 @@
                 <div class="form-group">
                   <label for="albumPhotoFiles">Choose Picture(s) *</label>
                   <input type="file" id="albumPhotoFiles" class="pretty-file-input" accept="image/*" multiple required />
-                  <small id="albumPhotoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple pictures at once.</small>
+                  <small id="albumPhotoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple pictures at once (HD 1920px).</small>
+                  <div id="albumPhotoPreview" class="album-preview-strip hidden"></div>
+                </div>
+                <div id="albumPhotoProgressWrap" class="upload-progress-wrap hidden">
+                  <div class="upload-progress-bar" id="albumPhotoProgressBar"></div>
                 </div>
                 <div id="albumPhotoStatus" class="status-banner hidden"></div>
                 <button type="submit" id="albumPhotoSubmitBtn" class="btn btn-primary">Upload Picture(s) to Album</button>
@@ -1327,13 +1331,17 @@
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="albumVideoFile">Choose Video File(s) (up to 8 MB each)</label>
+                  <label for="albumVideoFile">Choose Video File(s) (up to 15 MB each)</label>
                   <input type="file" id="albumVideoFile" class="pretty-file-input" accept="video/*" multiple />
-                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple short video clips at once.</small>
+                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple video clips at once, or paste a link below for full-length HD videos.</small>
+                  <div id="albumVideoPreview" class="album-preview-strip hidden"></div>
                 </div>
                 <div class="form-group">
                   <label for="albumVideoUrl">OR Paste Video Link (Google Drive / YouTube / MP4 URL)</label>
                   <input type="url" id="albumVideoUrl" placeholder="https://drive.google.com/... or https://youtu.be/..." />
+                </div>
+                <div id="albumVideoProgressWrap" class="upload-progress-wrap hidden">
+                  <div class="upload-progress-bar" id="albumVideoProgressBar"></div>
                 </div>
                 <div id="albumVideoStatus" class="status-banner hidden"></div>
                 <button type="submit" id="albumVideoSubmitBtn" class="btn btn-secondary">Save Video to Album</button>
@@ -1716,8 +1724,8 @@
       }
     });
   </script>
-  <script src="js/storage.js?v=20270101b"></script>
-  <script src="js/app.js?v=20270101b"></script>
+  <script src="js/storage.js?v=20270101c"></script>
+  <script src="js/app.js?v=20270101c"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {

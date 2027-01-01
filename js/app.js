@@ -2447,12 +2447,14 @@
 
   function compressImageFile(file, maxDim, quality) {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Could not read image file.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Invalid image file.'));
-        img.onload = () => {
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('Invalid image file.'));
+      };
+      img.onload = () => {
+        try {
           let w = img.width;
           let h = img.height;
           if (w > maxDim || h > maxDim) {
@@ -2469,11 +2471,41 @@
           canvas.height = h;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        };
-        img.src = reader.result;
+          const out = canvas.toDataURL('image/jpeg', quality);
+          URL.revokeObjectURL(objUrl);
+          resolve(out);
+        } catch (err) {
+          URL.revokeObjectURL(objUrl);
+          reject(err);
+        }
       };
-      reader.readAsDataURL(file);
+      img.src = objUrl;
+    });
+  }
+
+  function putJsonWithProgress(url, payload, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', url, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 60000;
+      if (xhr.upload && typeof onProgress === 'function') {
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            onProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+        };
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(xhr.responseText);
+        } else {
+          reject(new Error(`HTTP ${xhr.status}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error while uploading'));
+      xhr.ontimeout = () => reject(new Error('Upload timed out'));
+      xhr.send(JSON.stringify(payload));
     });
   }
 
@@ -4203,6 +4235,8 @@
         e.preventDefault();
         const statusEl = $('#albumPhotoStatus');
         const btn = $('#albumPhotoSubmitBtn');
+        const progWrap = $('#albumPhotoProgressWrap');
+        const progBar = $('#albumPhotoProgressBar');
         const files = Array.from(($('#albumPhotoFiles') && $('#albumPhotoFiles').files) || []);
         const eventName = ($('#albumPhotoEvent') ? $('#albumPhotoEvent').value : '').trim() || 'Program Album';
         const caption = ($('#albumPhotoCaption') ? $('#albumPhotoCaption').value : '').trim();
@@ -4222,14 +4256,18 @@
           btn.disabled = true;
           btn.textContent = `Uploading 0 / ${files.length}...`;
         }
+        if (progWrap && progBar) {
+          progWrap.classList.remove('hidden');
+          progBar.style.width = '5%';
+        }
         if (statusEl) statusEl.classList.add('hidden');
 
         let uploaded = 0;
         try {
           for (let i = 0; i < files.length; i++) {
             const f = files[i];
-            if (btn) btn.textContent = `Optimizing & Uploading ${i + 1} / ${files.length}...`;
-            const dataUrl = await compressImageFile(f, 1280, 0.8);
+            if (btn) btn.textContent = `Uploading ${i + 1} / ${files.length}...`;
+            const dataUrl = await compressImageFile(f, 1920, 0.88);
             const itemId = `alb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
             const item = {
               id: itemId,
@@ -4242,20 +4280,23 @@
               uploadedByEmail: currentUser ? currentUser.email : '',
               createdAt: Date.now()
             };
-            const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(item)
+            await putJsonWithProgress(`${url}/programAlbum/${itemId}.json`, item, (pct) => {
+              const overall = Math.round(((i + pct / 100) / files.length) * 100);
+              if (progBar) progBar.style.width = `${Math.max(5, overall)}%`;
+              if (btn) btn.textContent = `Uploading ${i + 1}/${files.length} (${pct}%)...`;
             });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             albumItems.unshift(item);
             uploaded++;
           }
           $('#albumPhotoFiles').value = '';
-          if ($('#albumPhotoFileCount')) $('#albumPhotoFileCount').textContent = 'You can select multiple pictures at once.';
+          if ($('#albumPhotoFileCount')) $('#albumPhotoFileCount').textContent = 'You can select multiple pictures at once (HD 1920px).';
+          if ($('#albumPhotoPreview')) {
+            $('#albumPhotoPreview').classList.add('hidden');
+            $('#albumPhotoPreview').innerHTML = '';
+          }
           if ($('#albumPhotoCaption')) $('#albumPhotoCaption').value = '';
           if (statusEl) {
-            statusEl.textContent = `Uploaded ${uploaded} picture(s) to "${eventName}"! Everyone can view and download them now.`;
+            statusEl.textContent = `Uploaded ${uploaded} HD picture(s) to "${eventName}"! Everyone can view and download them now.`;
             statusEl.className = 'status-banner';
             statusEl.classList.remove('hidden');
           }
@@ -4268,6 +4309,8 @@
             statusEl.classList.remove('hidden');
           }
         } finally {
+          if (progWrap) progWrap.classList.add('hidden');
+          if (progBar) progBar.style.width = '0%';
           if (btn) {
             btn.disabled = false;
             btn.textContent = 'Upload Picture(s) to Album';
@@ -4278,23 +4321,59 @@
 
     if ($('#albumPhotoFiles')) {
       $('#albumPhotoFiles').addEventListener('change', (e) => {
-        const count = (e.target.files && e.target.files.length) || 0;
+        const files = Array.from((e.target.files) || []);
+        const count = files.length;
         const badge = $('#albumPhotoFileCount');
+        const strip = $('#albumPhotoPreview');
         if (badge) {
           badge.textContent = count
-            ? `${count} picture(s) selected and ready to upload.`
-            : 'You can select multiple pictures at once.';
+            ? `${count} picture(s) selected — tap "Upload Picture(s) to Album" below.`
+            : 'You can select multiple pictures at once (HD 1920px).';
+        }
+        if (strip) {
+          if (!count) {
+            strip.classList.add('hidden');
+            strip.innerHTML = '';
+          } else {
+            strip.classList.remove('hidden');
+            strip.innerHTML = files
+              .slice(0, 8)
+              .map((f) => {
+                const thumbUrl = URL.createObjectURL(f);
+                const mb = (f.size / (1024 * 1024)).toFixed(1);
+                return `<div class="album-preview-chip"><img src="${thumbUrl}" onload="URL.revokeObjectURL(this.src)" /><span>${escapeHtml(f.name.slice(0, 18))} (${mb}MB)</span></div>`;
+              })
+              .join('') + (count > 8 ? `<div class="album-preview-chip">+${count - 8} more</div>` : '');
+          }
         }
       });
     }
     if ($('#albumVideoFile')) {
       $('#albumVideoFile').addEventListener('change', (e) => {
-        const count = (e.target.files && e.target.files.length) || 0;
+        const files = Array.from((e.target.files) || []);
+        const count = files.length;
         const badge = $('#albumVideoFileCount');
+        const strip = $('#albumVideoPreview');
+        const maxBytes = 15 * 1024 * 1024;
         if (badge) {
           badge.textContent = count
-            ? `${count} video(s) selected and ready to upload.`
-            : 'You can select multiple short video clips at once.';
+            ? `${count} video(s) selected — tap "Save Video to Album" below.`
+            : 'You can select multiple video clips at once, or paste a link below for full-length HD videos.';
+        }
+        if (strip) {
+          if (!count) {
+            strip.classList.add('hidden');
+            strip.innerHTML = '';
+          } else {
+            strip.classList.remove('hidden');
+            strip.innerHTML = files
+              .map((f) => {
+                const mb = (f.size / (1024 * 1024)).toFixed(1);
+                const tooBig = f.size > maxBytes;
+                return `<div class="album-preview-chip ${tooBig ? 'chip-warn' : ''}"><span>&#127909; ${escapeHtml(f.name.slice(0, 20))} (${mb}MB)${tooBig ? ' — over 15MB, use link' : ''}</span></div>`;
+              })
+              .join('');
+          }
         }
       });
     }
@@ -4304,25 +4383,28 @@
         e.preventDefault();
         const statusEl = $('#albumVideoStatus');
         const btn = $('#albumVideoSubmitBtn');
+        const progWrap = $('#albumVideoProgressWrap');
+        const progBar = $('#albumVideoProgressBar');
         const eventName = ($('#albumVideoEvent') ? $('#albumVideoEvent').value : '').trim() || 'Program Album';
         const title = ($('#albumVideoTitle') ? $('#albumVideoTitle').value : '').trim();
         const files = Array.from(($('#albumVideoFile') && $('#albumVideoFile').files) || []);
         const videoUrl = ($('#albumVideoUrl') ? $('#albumVideoUrl').value : '').trim();
         const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
+        const maxBytes = 15 * 1024 * 1024;
 
         if (!title) return;
         if (!files.length && !videoUrl) {
           if (statusEl) {
-            statusEl.textContent = 'Please choose video file(s) (up to 8 MB each) OR paste a Google Drive / YouTube video link.';
+            statusEl.textContent = 'Please choose video file(s) (up to 15 MB each) OR paste a Google Drive / YouTube video link.';
             statusEl.className = 'status-banner error-banner';
             statusEl.classList.remove('hidden');
           }
           return;
         }
-        const oversized = files.filter((f) => f.size > 8 * 1024 * 1024);
+        const oversized = files.filter((f) => f.size > maxBytes);
         if (oversized.length) {
           if (statusEl) {
-            statusEl.textContent = `${oversized.length} video(s) exceed 8 MB (${oversized.map((x) => x.name).join(', ')}). For large HD videos, upload them to Google Drive or YouTube and paste the link below.`;
+            statusEl.textContent = `${oversized.length} video(s) exceed 15 MB (${oversized.map((x) => x.name).join(', ')}). For large HD videos, upload them to Google Drive or YouTube and paste the link below.`;
             statusEl.className = 'status-banner error-banner';
             statusEl.classList.remove('hidden');
           }
@@ -4341,6 +4423,10 @@
           btn.disabled = true;
           btn.textContent = files.length ? `Uploading 0 / ${files.length}...` : 'Saving video...';
         }
+        if (progWrap && progBar) {
+          progWrap.classList.remove('hidden');
+          progBar.style.width = '5%';
+        }
         if (statusEl) statusEl.classList.add('hidden');
 
         let uploaded = 0;
@@ -4348,7 +4434,7 @@
           if (files.length) {
             for (let i = 0; i < files.length; i++) {
               const f = files[i];
-              if (btn) btn.textContent = `Uploading video ${i + 1} / ${files.length}...`;
+              if (btn) btn.textContent = `Reading video ${i + 1} / ${files.length}...`;
               const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
               const dataUrl = await readFileAsDataUrl(f);
               const itemTitle = files.length > 1 ? `${title} (${i + 1})` : title;
@@ -4364,12 +4450,11 @@
                 uploadedByEmail: currentUser ? currentUser.email : '',
                 createdAt: Date.now()
               };
-              const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(item)
+              await putJsonWithProgress(`${url}/programAlbum/${itemId}.json`, item, (pct) => {
+                const overall = Math.round(((i + pct / 100) / files.length) * 100);
+                if (progBar) progBar.style.width = `${Math.max(5, overall)}%`;
+                if (btn) btn.textContent = `Uploading ${i + 1}/${files.length} (${pct}%)...`;
               });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
               albumItems.unshift(item);
               uploaded++;
             }
@@ -4387,19 +4472,20 @@
               uploadedByEmail: currentUser ? currentUser.email : '',
               createdAt: Date.now()
             };
-            const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(item)
+            await putJsonWithProgress(`${url}/programAlbum/${itemId}.json`, item, (pct) => {
+              if (progBar) progBar.style.width = `${pct}%`;
             });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             albumItems.unshift(item);
             uploaded = 1;
           }
 
           $('#albumVideoTitle').value = '';
           if ($('#albumVideoFile')) $('#albumVideoFile').value = '';
-          if ($('#albumVideoFileCount')) $('#albumVideoFileCount').textContent = 'You can select multiple short video clips at once.';
+          if ($('#albumVideoFileCount')) $('#albumVideoFileCount').textContent = 'You can select multiple video clips at once, or paste a link below for full-length HD videos.';
+          if ($('#albumVideoPreview')) {
+            $('#albumVideoPreview').classList.add('hidden');
+            $('#albumVideoPreview').innerHTML = '';
+          }
           if ($('#albumVideoUrl')) $('#albumVideoUrl').value = '';
           if (statusEl) {
             statusEl.textContent = `Saved ${uploaded} video(s) to "${eventName}"!`;
@@ -4415,6 +4501,8 @@
             statusEl.classList.remove('hidden');
           }
         } finally {
+          if (progWrap) progWrap.classList.add('hidden');
+          if (progBar) progBar.style.width = '0%';
           if (btn) {
             btn.disabled = false;
             btn.textContent = 'Save Video to Album';
