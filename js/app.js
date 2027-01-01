@@ -653,6 +653,7 @@
     $$('.tab-panel').forEach((panel) => panel.classList.toggle('active', panel.id === `tab-${tabName}`));
     $('#topbarTitle').textContent = tabName === 'programme' ? `${getEventShortTitle()} Programme Outline` : (TAB_TITLES[tabName] || 'Retreat System');
     $('#sidebar').classList.remove('open');
+    try { sessionStorage.setItem('dclm_active_tab', tabName); } catch (_) {}
     refreshCurrentView();
     if (state.firebaseUrl && ['overview', 'registration', 'altar', 'attendance', 'results', 'pa-report', 'corps-report', 'report', 'users'].includes(tabName)) {
       pullFromCloud(true);
@@ -4242,7 +4243,16 @@
         const caption = ($('#albumPhotoCaption') ? $('#albumPhotoCaption').value : '').trim();
         const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
 
-        if (!files.length) return;
+        if (!files.length) {
+          const msg = 'No picture was attached (your phone browser may have cleared the selection). Please tap Choose Picture(s) and select again.';
+          if (statusEl) {
+            statusEl.textContent = msg;
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+          showToast(msg, true);
+          return;
+        }
         if (!url || !navigator.onLine) {
           if (statusEl) {
             statusEl.textContent = 'Connect to the internet to upload pictures to the shared Album.';
@@ -4391,7 +4401,16 @@
         const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
         const maxBytes = 15 * 1024 * 1024;
 
-        if (!title) return;
+        if (!title) {
+          const msg = 'Please enter a Video Title / Caption before saving.';
+          if (statusEl) {
+            statusEl.textContent = msg;
+            statusEl.className = 'status-banner error-banner';
+            statusEl.classList.remove('hidden');
+          }
+          showToast(msg, true);
+          return;
+        }
         if (!files.length && !videoUrl) {
           if (statusEl) {
             statusEl.textContent = 'Please choose video file(s) (up to 15 MB each) OR paste a Google Drive / YouTube video link.';
@@ -4551,6 +4570,15 @@
       $('#qrObserveShell').classList.remove('hidden');
     } else {
       applyAuthSession();
+      try {
+        const savedTab = sessionStorage.getItem('dclm_active_tab');
+        if (savedTab && savedTab !== 'overview') {
+          const tabBtn = $(`.nav-item[data-tab="${savedTab}"]`);
+          if (tabBtn && !tabBtn.classList.contains('hidden')) {
+            switchTab(savedTab);
+          }
+        }
+      } catch (_) {}
     }
     if (state.firebaseUrl) {
       pullFromCloud(true);

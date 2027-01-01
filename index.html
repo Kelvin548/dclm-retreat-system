@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101d" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101e" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -1291,7 +1291,7 @@
             <div class="card">
               <h3>&#128247; Upload Pictures</h3>
               <p class="helper-text" style="margin-top:0;">Select one or multiple photos from your phone or laptop. Photos are automatically optimized for fast cloud viewing &amp; download.</p>
-              <form id="albumPhotoForm" class="form-stack">
+              <form id="albumPhotoForm" class="form-stack" novalidate>
                 <div class="form-row">
                   <div class="form-group">
                     <label for="albumPhotoEvent">Program / Event Name *</label>
@@ -1319,7 +1319,7 @@
             <div class="card">
               <h3>&#127909; Upload Video or Add Video Link</h3>
               <p class="helper-text" style="margin-top:0;">Upload short video clips (up to 8 MB) directly, or paste a Google Drive / YouTube link for full-length HD videos.</p>
-              <form id="albumVideoForm" class="form-stack">
+              <form id="albumVideoForm" class="form-stack" novalidate>
                 <div class="form-row">
                   <div class="form-group">
                     <label for="albumVideoEvent">Program / Event Name *</label>
@@ -1724,8 +1724,8 @@
       }
     });
   </script>
-  <script src="js/storage.js?v=20270101d"></script>
-  <script src="js/app.js?v=20270101d"></script>
+  <script src="js/storage.js?v=20270101e"></script>
+  <script src="js/app.js?v=20270101e"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {
