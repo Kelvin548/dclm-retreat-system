@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101b" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -1304,7 +1304,8 @@
                 </div>
                 <div class="form-group">
                   <label for="albumPhotoFiles">Choose Picture(s) *</label>
-                  <input type="file" id="albumPhotoFiles" accept="image/*" multiple required />
+                  <input type="file" id="albumPhotoFiles" class="pretty-file-input" accept="image/*" multiple required />
+                  <small id="albumPhotoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple pictures at once.</small>
                 </div>
                 <div id="albumPhotoStatus" class="status-banner hidden"></div>
                 <button type="submit" id="albumPhotoSubmitBtn" class="btn btn-primary">Upload Picture(s) to Album</button>
@@ -1326,8 +1327,9 @@
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="albumVideoFile">Choose Video File (up to 8 MB)</label>
-                  <input type="file" id="albumVideoFile" accept="video/*" />
+                  <label for="albumVideoFile">Choose Video File(s) (up to 8 MB each)</label>
+                  <input type="file" id="albumVideoFile" class="pretty-file-input" accept="video/*" multiple />
+                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple short video clips at once.</small>
                 </div>
                 <div class="form-group">
                   <label for="albumVideoUrl">OR Paste Video Link (Google Drive / YouTube / MP4 URL)</label>
@@ -1714,8 +1716,8 @@
       }
     });
   </script>
-  <script src="js/storage.js?v=20270101"></script>
-  <script src="js/app.js?v=20270101"></script>
+  <script src="js/storage.js?v=20270101b"></script>
+  <script src="js/app.js?v=20270101b"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {

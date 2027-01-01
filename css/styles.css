@@ -1566,3 +1566,41 @@ textarea:focus {
   background: rgba(15, 23, 42, 0.95);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
+
+/* Beautified File Picker */
+.pretty-file-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px dashed #93c5fd;
+  border-radius: 12px;
+  background: #f8fbff;
+  color: #1e293b;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.pretty-file-input:hover {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.pretty-file-input::file-selector-button,
+.pretty-file-input::-webkit-file-upload-button {
+  margin-right: 12px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: opacity 0.18s ease, transform 0.15s ease;
+}
+
+.pretty-file-input::file-selector-button:hover,
+.pretty-file-input::-webkit-file-upload-button:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}

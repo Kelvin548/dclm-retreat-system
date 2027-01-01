@@ -4252,6 +4252,7 @@
             uploaded++;
           }
           $('#albumPhotoFiles').value = '';
+          if ($('#albumPhotoFileCount')) $('#albumPhotoFileCount').textContent = 'You can select multiple pictures at once.';
           if ($('#albumPhotoCaption')) $('#albumPhotoCaption').value = '';
           if (statusEl) {
             statusEl.textContent = `Uploaded ${uploaded} picture(s) to "${eventName}"! Everyone can view and download them now.`;
@@ -4275,6 +4276,29 @@
       });
     }
 
+    if ($('#albumPhotoFiles')) {
+      $('#albumPhotoFiles').addEventListener('change', (e) => {
+        const count = (e.target.files && e.target.files.length) || 0;
+        const badge = $('#albumPhotoFileCount');
+        if (badge) {
+          badge.textContent = count
+            ? `${count} picture(s) selected and ready to upload.`
+            : 'You can select multiple pictures at once.';
+        }
+      });
+    }
+    if ($('#albumVideoFile')) {
+      $('#albumVideoFile').addEventListener('change', (e) => {
+        const count = (e.target.files && e.target.files.length) || 0;
+        const badge = $('#albumVideoFileCount');
+        if (badge) {
+          badge.textContent = count
+            ? `${count} video(s) selected and ready to upload.`
+            : 'You can select multiple short video clips at once.';
+        }
+      });
+    }
+
     if ($('#albumVideoForm')) {
       $('#albumVideoForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -4282,22 +4306,23 @@
         const btn = $('#albumVideoSubmitBtn');
         const eventName = ($('#albumVideoEvent') ? $('#albumVideoEvent').value : '').trim() || 'Program Album';
         const title = ($('#albumVideoTitle') ? $('#albumVideoTitle').value : '').trim();
-        const file = $('#albumVideoFile') && $('#albumVideoFile').files ? $('#albumVideoFile').files[0] : null;
+        const files = Array.from(($('#albumVideoFile') && $('#albumVideoFile').files) || []);
         const videoUrl = ($('#albumVideoUrl') ? $('#albumVideoUrl').value : '').trim();
         const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
 
         if (!title) return;
-        if (!file && !videoUrl) {
+        if (!files.length && !videoUrl) {
           if (statusEl) {
-            statusEl.textContent = 'Please choose a video file (up to 8 MB) OR paste a Google Drive / YouTube video link.';
+            statusEl.textContent = 'Please choose video file(s) (up to 8 MB each) OR paste a Google Drive / YouTube video link.';
             statusEl.className = 'status-banner error-banner';
             statusEl.classList.remove('hidden');
           }
           return;
         }
-        if (file && file.size > 8 * 1024 * 1024) {
+        const oversized = files.filter((f) => f.size > 8 * 1024 * 1024);
+        if (oversized.length) {
           if (statusEl) {
-            statusEl.textContent = 'This video file is larger than 8 MB. For large HD videos, upload it to Google Drive or YouTube and paste the link in the box below.';
+            statusEl.textContent = `${oversized.length} video(s) exceed 8 MB (${oversized.map((x) => x.name).join(', ')}). For large HD videos, upload them to Google Drive or YouTube and paste the link below.`;
             statusEl.className = 'status-banner error-banner';
             statusEl.classList.remove('hidden');
           }
@@ -4314,37 +4339,70 @@
 
         if (btn) {
           btn.disabled = true;
-          btn.textContent = 'Saving video...';
+          btn.textContent = files.length ? `Uploading 0 / ${files.length}...` : 'Saving video...';
         }
         if (statusEl) statusEl.classList.add('hidden');
 
+        let uploaded = 0;
         try {
-          const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-          const dataUrl = file ? await readFileAsDataUrl(file) : '';
-          const item = {
-            id: itemId,
-            type: 'video',
-            eventName,
-            title,
-            fileName: file ? file.name : '',
-            dataUrl,
-            videoUrl: file ? '' : videoUrl,
-            uploadedBy: currentUser ? currentUser.name : state.meta.officer,
-            uploadedByEmail: currentUser ? currentUser.email : '',
-            createdAt: Date.now()
-          };
-          const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(item)
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          albumItems.unshift(item);
+          if (files.length) {
+            for (let i = 0; i < files.length; i++) {
+              const f = files[i];
+              if (btn) btn.textContent = `Uploading video ${i + 1} / ${files.length}...`;
+              const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+              const dataUrl = await readFileAsDataUrl(f);
+              const itemTitle = files.length > 1 ? `${title} (${i + 1})` : title;
+              const item = {
+                id: itemId,
+                type: 'video',
+                eventName,
+                title: itemTitle,
+                fileName: f.name,
+                dataUrl,
+                videoUrl: '',
+                uploadedBy: currentUser ? currentUser.name : state.meta.officer,
+                uploadedByEmail: currentUser ? currentUser.email : '',
+                createdAt: Date.now()
+              };
+              const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(item)
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              albumItems.unshift(item);
+              uploaded++;
+            }
+          } else {
+            const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const item = {
+              id: itemId,
+              type: 'video',
+              eventName,
+              title,
+              fileName: '',
+              dataUrl: '',
+              videoUrl,
+              uploadedBy: currentUser ? currentUser.name : state.meta.officer,
+              uploadedByEmail: currentUser ? currentUser.email : '',
+              createdAt: Date.now()
+            };
+            const res = await fetch(`${url}/programAlbum/${itemId}.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(item)
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            albumItems.unshift(item);
+            uploaded = 1;
+          }
+
           $('#albumVideoTitle').value = '';
           if ($('#albumVideoFile')) $('#albumVideoFile').value = '';
+          if ($('#albumVideoFileCount')) $('#albumVideoFileCount').textContent = 'You can select multiple short video clips at once.';
           if ($('#albumVideoUrl')) $('#albumVideoUrl').value = '';
           if (statusEl) {
-            statusEl.textContent = `Video "${title}" saved to "${eventName}"!`;
+            statusEl.textContent = `Saved ${uploaded} video(s) to "${eventName}"!`;
             statusEl.className = 'status-banner';
             statusEl.classList.remove('hidden');
           }
