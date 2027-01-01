@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101e" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101f" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -1326,14 +1326,14 @@
                     <input type="text" id="albumVideoEvent" list="albumEventSuggestions" value="31st Watchnight Program" required placeholder="e.g. 31st Watchnight Program" />
                   </div>
                   <div class="form-group">
-                    <label for="albumVideoTitle">Video Title / Caption *</label>
-                    <input type="text" id="albumVideoTitle" required placeholder="e.g. 31st Night Crossover Praise" />
+                    <label for="albumVideoTitle">Video Title / Caption (Optional)</label>
+                    <input type="text" id="albumVideoTitle" placeholder="Auto-uses filename if left blank" />
                   </div>
                 </div>
                 <div class="form-group">
                   <label for="albumVideoFile">Choose Video File(s) (up to 15 MB each)</label>
                   <input type="file" id="albumVideoFile" class="pretty-file-input" accept="video/*" multiple />
-                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">You can select multiple video clips at once, or paste a link below for full-length HD videos.</small>
+                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">Select video(s) and they will start uploading automatically.</small>
                   <div id="albumVideoPreview" class="album-preview-strip hidden"></div>
                 </div>
                 <div class="form-group">
@@ -1724,8 +1724,8 @@
       }
     });
   </script>
-  <script src="js/storage.js?v=20270101e"></script>
-  <script src="js/app.js?v=20270101e"></script>
+  <script src="js/storage.js?v=20270101f"></script>
+  <script src="js/app.js?v=20270101f"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {

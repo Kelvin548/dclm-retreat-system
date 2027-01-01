@@ -4366,8 +4366,8 @@
         const maxBytes = 15 * 1024 * 1024;
         if (badge) {
           badge.textContent = count
-            ? `${count} video(s) selected — tap "Save Video to Album" below.`
-            : 'You can select multiple video clips at once, or paste a link below for full-length HD videos.';
+            ? `${count} video(s) selected — uploading now...`
+            : 'Select video(s) and they will start uploading automatically.';
         }
         if (strip) {
           if (!count) {
@@ -4383,6 +4383,9 @@
               })
               .join('');
           }
+        }
+        if (count && $('#albumVideoForm')) {
+          $('#albumVideoForm').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
         }
       });
     }
@@ -4401,8 +4404,8 @@
         const url = (state.firebaseUrl || '').trim().replace(/\/+$/, '');
         const maxBytes = 15 * 1024 * 1024;
 
-        if (!title) {
-          const msg = 'Please enter a Video Title / Caption before saving.';
+        if (!title && !files.length) {
+          const msg = 'Please enter a Video Title / Caption before saving a video link.';
           if (statusEl) {
             statusEl.textContent = msg;
             statusEl.className = 'status-banner error-banner';
@@ -4455,7 +4458,7 @@
               if (btn) btn.textContent = `Reading video ${i + 1} / ${files.length}...`;
               const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
               const dataUrl = await readFileAsDataUrl(f);
-              const itemTitle = files.length > 1 ? `${title} (${i + 1})` : title;
+              const itemTitle = title ? (files.length > 1 ? `${title} (${i + 1})` : title) : f.name.replace(/\.[^.]+$/, '');
               const item = {
                 id: itemId,
                 type: 'video',
