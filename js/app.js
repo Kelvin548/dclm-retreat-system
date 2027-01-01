@@ -4339,9 +4339,8 @@
             strip.innerHTML = files
               .slice(0, 8)
               .map((f) => {
-                const thumbUrl = URL.createObjectURL(f);
                 const mb = (f.size / (1024 * 1024)).toFixed(1);
-                return `<div class="album-preview-chip"><img src="${thumbUrl}" onload="URL.revokeObjectURL(this.src)" /><span>${escapeHtml(f.name.slice(0, 18))} (${mb}MB)</span></div>`;
+                return `<div class="album-preview-chip"><span>&#128247; ${escapeHtml(f.name.slice(0, 20))} (${mb}MB)</span></div>`;
               })
               .join('') + (count > 8 ? `<div class="album-preview-chip">+${count - 8} more</div>` : '');
           }
