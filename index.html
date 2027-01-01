@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="DCLM Retreat" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101f" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101g" />
 </head>
 <body>
   <!-- Public QR Observation Form (?mode=observe) -->
@@ -1331,10 +1331,18 @@
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="albumVideoFile">Choose Video File(s) (up to 15 MB each)</label>
+                  <label for="albumVideoFile">Choose Video File(s) (up to 15 MB direct, or unlimited with Firebase Storage)</label>
                   <input type="file" id="albumVideoFile" class="pretty-file-input" accept="video/*" multiple />
-                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">Select video(s) and they will start uploading automatically.</small>
+                  <small id="albumVideoFileCount" class="helper-text" style="margin:4px 0 0;">Select short clips (up to 15 MB) to upload directly, or paste a Google Drive / YouTube link below for large HD videos (100 MB+).</small>
                   <div id="albumVideoPreview" class="album-preview-strip hidden"></div>
+                  <div id="albumLargeVideoHelper" class="status-banner hidden" style="background:#eff6ff;color:#1e3a8a;border-color:#bfdbfe;margin-top:8px;">
+                    <strong>Large Video Detected (over 15 MB):</strong> Free database direct upload caps at 15 MB per clip. To share this full HD video for everyone to watch &amp; download:
+                    <ol style="margin:6px 0 6px 18px;padding:0;">
+                      <li>Upload it to <strong>Google Drive</strong> (15 GB free) and set Share to <strong>"Anyone with the link"</strong>.</li>
+                      <li>Paste the link in the box below and tap <strong>Save Video to Album</strong>.</li>
+                    </ol>
+                    <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener" class="btn btn-primary btn-xs">Open Google Drive to Upload</a>
+                  </div>
                 </div>
                 <div class="form-group">
                   <label for="albumVideoUrl">OR Paste Video Link (Google Drive / YouTube / MP4 URL)</label>
@@ -1724,8 +1732,8 @@
       }
     });
   </script>
-  <script src="js/storage.js?v=20270101f"></script>
-  <script src="js/app.js?v=20270101f"></script>
+  <script src="js/storage.js?v=20270101g"></script>
+  <script src="js/app.js?v=20270101g"></script>
   <script>
     // Failsafe guard: prevent native form reload and surface any startup error on mobile
     (function () {

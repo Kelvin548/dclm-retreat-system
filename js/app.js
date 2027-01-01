@@ -2484,6 +2484,40 @@
     });
   }
 
+  function uploadBinaryToFirebaseStorage(bucket, file, pathKey, onProgress) {
+    return new Promise((resolve, reject) => {
+      const url = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o?uploadType=media&name=${encodeURIComponent(pathKey)}`;
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.timeout = 300000;
+      if (xhr.upload && typeof onProgress === 'function') {
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            onProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+        };
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const meta = JSON.parse(xhr.responseText);
+            const token = meta.downloadTokens ? `&token=${encodeURIComponent(meta.downloadTokens)}` : '';
+            const dlUrl = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(meta.name)}?alt=media${token}`;
+            resolve(dlUrl);
+          } catch (e) {
+            reject(e);
+          }
+        } else {
+          reject(new Error(`Storage HTTP ${xhr.status}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error uploading to Firebase Storage'));
+      xhr.ontimeout = () => reject(new Error('Video upload timed out'));
+      xhr.send(file);
+    });
+  }
+
   function putJsonWithProgress(url, payload, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -4364,10 +4398,15 @@
         const badge = $('#albumVideoFileCount');
         const strip = $('#albumVideoPreview');
         const maxBytes = 15 * 1024 * 1024;
+        const hasBucket = Boolean((state.storageBucket || '').trim());
+        const oversized = !hasBucket && files.some((f) => f.size > maxBytes);
+        if ($('#albumLargeVideoHelper')) {
+          $('#albumLargeVideoHelper').classList.toggle('hidden', !oversized);
+        }
         if (badge) {
           badge.textContent = count
-            ? `${count} video(s) selected — uploading now...`
-            : 'Select video(s) and they will start uploading automatically.';
+            ? (oversized ? `${count} video(s) selected — file is over 15 MB (use Google Drive link below).` : `${count} video(s) selected — uploading now...`)
+            : 'Select short clips (up to 15 MB) to upload directly, or paste a Google Drive / YouTube link below for large HD videos (100 MB+).';
         }
         if (strip) {
           if (!count) {
@@ -4378,13 +4417,13 @@
             strip.innerHTML = files
               .map((f) => {
                 const mb = (f.size / (1024 * 1024)).toFixed(1);
-                const tooBig = f.size > maxBytes;
+                const tooBig = !hasBucket && f.size > maxBytes;
                 return `<div class="album-preview-chip ${tooBig ? 'chip-warn' : ''}"><span>&#127909; ${escapeHtml(f.name.slice(0, 20))} (${mb}MB)${tooBig ? ' — over 15MB, use link' : ''}</span></div>`;
               })
               .join('');
           }
         }
-        if (count && $('#albumVideoForm')) {
+        if (count && !oversized && $('#albumVideoForm')) {
           $('#albumVideoForm').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
         }
       });
@@ -4422,10 +4461,12 @@
           }
           return;
         }
-        const oversized = files.filter((f) => f.size > maxBytes);
+        const storageBucket = (state.storageBucket || '').trim();
+        const oversized = storageBucket ? [] : files.filter((f) => f.size > maxBytes);
         if (oversized.length) {
+          if ($('#albumLargeVideoHelper')) $('#albumLargeVideoHelper').classList.remove('hidden');
           if (statusEl) {
-            statusEl.textContent = `${oversized.length} video(s) exceed 15 MB (${oversized.map((x) => x.name).join(', ')}). For large HD videos, upload them to Google Drive or YouTube and paste the link below.`;
+            statusEl.textContent = `${oversized.length} video(s) exceed 15 MB (${oversized.map((x) => `${x.name} ${(x.size / 1048576).toFixed(1)}MB`).join(', ')}). Use the Google Drive steps above and paste the link below.`;
             statusEl.className = 'status-banner error-banner';
             statusEl.classList.remove('hidden');
           }
@@ -4455,27 +4496,50 @@
           if (files.length) {
             for (let i = 0; i < files.length; i++) {
               const f = files[i];
-              if (btn) btn.textContent = `Reading video ${i + 1} / ${files.length}...`;
               const itemId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-              const dataUrl = await readFileAsDataUrl(f);
               const itemTitle = title ? (files.length > 1 ? `${title} (${i + 1})` : title) : f.name.replace(/\.[^.]+$/, '');
-              const item = {
-                id: itemId,
-                type: 'video',
-                eventName,
-                title: itemTitle,
-                fileName: f.name,
-                dataUrl,
-                videoUrl: '',
-                uploadedBy: currentUser ? currentUser.name : state.meta.officer,
-                uploadedByEmail: currentUser ? currentUser.email : '',
-                createdAt: Date.now()
-              };
-              await putJsonWithProgress(`${url}/programAlbum/${itemId}.json`, item, (pct) => {
-                const overall = Math.round(((i + pct / 100) / files.length) * 100);
-                if (progBar) progBar.style.width = `${Math.max(5, overall)}%`;
-                if (btn) btn.textContent = `Uploading ${i + 1}/${files.length} (${pct}%)...`;
-              });
+              let item;
+              if (storageBucket) {
+                if (btn) btn.textContent = `Uploading ${i + 1}/${files.length} to Cloud Storage...`;
+                const storageUrl = await uploadBinaryToFirebaseStorage(storageBucket, f, `album/${itemId}_${f.name}`, (pct) => {
+                  const overall = Math.round(((i + pct / 100) / files.length) * 100);
+                  if (progBar) progBar.style.width = `${Math.max(5, overall)}%`;
+                  if (btn) btn.textContent = `Uploading ${i + 1}/${files.length} (${pct}%)...`;
+                });
+                item = {
+                  id: itemId,
+                  type: 'video',
+                  eventName,
+                  title: itemTitle,
+                  fileName: f.name,
+                  dataUrl: '',
+                  videoUrl: storageUrl,
+                  uploadedBy: currentUser ? currentUser.name : state.meta.officer,
+                  uploadedByEmail: currentUser ? currentUser.email : '',
+                  createdAt: Date.now()
+                };
+                await putJsonWithProgress(`${url}/programAlbum/${itemId}.json`, item);
+              } else {
+                if (btn) btn.textContent = `Reading video ${i + 1} / ${files.length}...`;
+                const dataUrl = await readFileAsDataUrl(f);
+                item = {
+                  id: itemId,
+                  type: 'video',
+                  eventName,
+                  title: itemTitle,
+                  fileName: f.name,
+                  dataUrl,
+                  videoUrl: '',
+                  uploadedBy: currentUser ? currentUser.name : state.meta.officer,
+                  uploadedByEmail: currentUser ? currentUser.email : '',
+                  createdAt: Date.now()
+                };
+                await putJsonWithProgress(`${url}/programAlbum/${itemId}.json`, item, (pct) => {
+                  const overall = Math.round(((i + pct / 100) / files.length) * 100);
+                  if (progBar) progBar.style.width = `${Math.max(5, overall)}%`;
+                  if (btn) btn.textContent = `Uploading ${i + 1}/${files.length} (${pct}%)...`;
+                });
+              }
               albumItems.unshift(item);
               uploaded++;
             }
